@@ -97,8 +97,8 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   min-height: 318px;
   align-items: center;
-  justify-content: space-between;
-  padding: 39px 57px 39px 4px;
+  justify-content: flex-start;
+  padding: 39px 4px;
 }
 .intro::before {
   position: absolute;
@@ -112,7 +112,7 @@ a { color: inherit; text-decoration: none; }
   pointer-events: none;
   transform: translateY(-50%);
 }
-.intro-copy, .orbit-card { z-index: 1; }
+.intro-copy { position: relative; z-index: 1; }
 
 .eyebrow, .section-index, .page-footer, .back-top {
   font-family: var(--mono);
@@ -134,39 +134,6 @@ h1, h2, h3, p { margin-top: 0; }
   line-height: 1.12;
 }
 .name-highlight, .period { color: var(--accent); animation: pastel-ink 18s ease-in-out infinite alternate; }
-.orbit-card { position: relative; width: 215px; height: 215px; flex: 0 0 215px; }
-.orbit {
-  position: absolute;
-  inset: 12px;
-  border: 1px solid rgba(203, 185, 244, .14);
-  border-radius: 50%;
-  animation: ambient-rule 18s ease-in-out infinite alternate;
-}
-.orbit-one { transform: rotate(-29deg) scaleX(.72); }
-.orbit-two { inset: 24px 1px; border-color: rgba(166, 223, 240, .16); transform: rotate(38deg) scaleX(.78); animation-delay: -9s; }
-.orbit-core {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  width: 73px;
-  height: 73px;
-  place-items: center;
-  border: 1px solid rgba(203, 185, 244, .24);
-  border-radius: 23px;
-  background: linear-gradient(145deg, rgba(203, 185, 244, .17), rgba(166, 223, 240, .08));
-  color: #eee8ff;
-  font-family: var(--display);
-  font-size: 31px;
-  transform: translate(-50%, -50%) rotate(-7deg);
-  box-shadow: 0 0 55px rgba(203, 185, 244, .09);
-  animation: pastel-outline 18s ease-in-out infinite alternate;
-}
-.orbit-core span { color: var(--mint); animation: pastel-ink 18s ease-in-out infinite alternate; }
-.orbit-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; }
-.spark-one { top: 53px; left: 27px; background: var(--peach); box-shadow: 0 0 12px var(--peach); animation: pastel-dot 16s ease-in-out infinite alternate; }
-.spark-two { right: 25px; bottom: 49px; background: var(--mint); box-shadow: 0 0 12px var(--mint); animation: pastel-dot 16s ease-in-out infinite alternate-reverse; }
-
 .dashboard { display: grid; width: min(760px, 100%); grid-template-columns: 1fr; gap: 14px; margin: 0 auto; }
 .card {
   border: 1px solid var(--border);
@@ -495,8 +462,6 @@ h1, h2, h3, p { margin-top: 0; }
   .nav-panel { margin-left: 2px; }
   .intro { min-height: 285px; padding: 38px 0; }
   .intro h1 { max-width: 380px; font-size: clamp(34px, 8vw, 46px); }
-  .orbit-card { position: absolute; right: -9px; bottom: 17px; width: 122px; height: 122px; opacity: .63; transform: scale(.75); transform-origin: bottom right; }
-  .intro-copy { position: relative; z-index: 1; }
   .dashboard { width: 100%; gap: 11px; }
   .stack-card { min-height: 0; padding: 20px; }
   .page-footer { gap: 10px; font-size: 7px; }
@@ -526,7 +491,6 @@ h1, h2, h3, p { margin-top: 0; }
   .nav-panel { gap: 4px; }
   .intro { min-height: 270px; }
   .intro h1 { font-size: 34px; }
-  .orbit-card { right: -15px; opacity: .45; }
   .auth-card { padding: 24px 20px; }
   .panel-brand { gap: 5px; font-size: 7px; }
   .panel-brand-mark { width: 20px; height: 20px; }
