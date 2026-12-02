@@ -5,6 +5,8 @@
     { "name": "HTML/CSS", "level": "Intermediate" },
     { "name": "Java", "level": "Beginner" },
     { "name": "JavaScript", "level": "Intermediate" },
-    { "name": "SCSS", "level": "Advanced" }
+    { "name": "SCSS", "level": "Advanced" },
+    { "name": "JSON", "level": "Master" },
+    { "name": "Markdown", "level": "Master" }
   ]
 }

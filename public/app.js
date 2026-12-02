@@ -1,6 +1,3 @@
-const root = document.documentElement;
-const settingsButton = document.querySelector('#settings-button');
-const settingsPopover = document.querySelector('#settings-popover');
 const homeView = document.querySelector('#home-view');
 const authView = document.querySelector('#auth-view');
 const panelView = document.querySelector('#panel-view');
@@ -40,37 +37,9 @@ function setRoute() {
       || (target === '#/auth' && route === '#/panel');
     link.classList.toggle('active', active);
   });
-  settingsPopover.hidden = true;
-  settingsButton.setAttribute('aria-expanded', 'false');
-
   if (route === '#/panel') {
     loadServers();
   }
-}
-
-settingsButton.addEventListener('click', () => {
-  settingsPopover.hidden = !settingsPopover.hidden;
-  settingsButton.setAttribute('aria-expanded', String(!settingsPopover.hidden));
-});
-
-document.querySelectorAll('.swatch').forEach((swatch) => {
-  swatch.addEventListener('click', () => {
-    const accent = swatch.dataset.accent;
-    root.dataset.accent = accent;
-    localStorage.setItem('portfolio-accent', accent);
-    document.querySelectorAll('.swatch').forEach((item) => {
-      item.setAttribute('aria-pressed', String(item === swatch));
-    });
-  });
-});
-
-const savedAccent = localStorage.getItem('portfolio-accent');
-if (savedAccent && document.querySelector(`[data-accent="${savedAccent}"]`)) {
-  root.dataset.accent = savedAccent;
-  document.querySelector(`[data-accent="${savedAccent}"]`).setAttribute('aria-pressed', 'true');
-  document.querySelectorAll('.swatch').forEach((item) => {
-    if (item.dataset.accent !== savedAccent) item.setAttribute('aria-pressed', 'false');
-  });
 }
 
 async function loadTechStack() {
@@ -111,20 +80,42 @@ async function loadTechStack() {
       return;
     }
 
-    const badges = ['badge-lilac', 'badge-mint', 'badge-peach'];
-    data.technologies.forEach((technology, index) => {
+    const technologyIcons = {
+      'c#': ['devicon-csharp-plain'],
+      python: ['devicon-python-plain'],
+      'html/css': ['devicon-html5-plain', 'devicon-css3-plain'],
+      java: ['devicon-java-plain'],
+      javascript: ['devicon-javascript-plain'],
+      scss: ['devicon-sass-original'],
+      json: ['devicon-json-plain'],
+      markdown: ['devicon-markdown-original'],
+    };
+    data.technologies.forEach((technology) => {
       const row = document.createElement('div');
       row.className = 'stack-row';
-      const badge = document.createElement('span');
-      badge.className = `stack-badge ${badges[index % badges.length]}`;
-      badge.textContent = String(index + 1).padStart(2, '0');
+      const iconGroup = document.createElement('span');
+      iconGroup.className = 'stack-icons';
+      iconGroup.setAttribute('aria-hidden', 'true');
+      const iconClasses = technologyIcons[technology.name.trim().toLowerCase()];
+      if (iconClasses) {
+        iconClasses.forEach((iconClass) => {
+          const icon = document.createElement('i');
+          icon.className = `devicon ${iconClass} colored`;
+          iconGroup.append(icon);
+        });
+      } else {
+        const fallback = document.createElement('span');
+        fallback.className = 'stack-icon-fallback';
+        fallback.textContent = technology.name.trim().slice(0, 2).toUpperCase();
+        iconGroup.append(fallback);
+      }
       const name = document.createElement('span');
       name.className = 'stack-name';
       name.textContent = technology.name.trim();
       const level = document.createElement('span');
       level.className = 'stack-level';
       level.textContent = technology.level.trim();
-      row.append(badge, name, level);
+      row.append(iconGroup, name, level);
       list.append(row);
     });
   } catch (error) {
@@ -188,11 +179,12 @@ async function loadServers() {
       meta.className = 'server-meta';
       meta.textContent = attributes.identifier || 'Pterodactyl server';
       const state = document.createElement('span');
-      const isRunning = attributes.status === 'running';
+      const serverStatus = typeof attributes.status === 'string' ? attributes.status.trim().toLowerCase() : 'unknown';
+      const isRunning = serverStatus === 'running';
       state.className = `server-state${isRunning ? ' is-running' : ''}`;
       const dot = document.createElement('span');
       dot.className = 'status-dot';
-      state.append(dot, document.createTextNode(attributes.status || 'unknown'));
+      state.append(dot, document.createTextNode(formatServerStatus(serverStatus)));
       const open = document.createElement('span');
       open.className = 'server-open';
       open.setAttribute('aria-hidden', 'true');
@@ -420,21 +412,51 @@ function formatUptime(seconds) {
   return `${days ? `${days}d ` : ''}${hours}h ${minutes}m`;
 }
 
+function formatServerStatus(status) {
+  const value = typeof status === 'string' && status.trim() ? status.trim().toLowerCase() : 'unknown';
+  return `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
+}
+
 function updateServerStatus(status) {
-  const value = typeof status === 'string' ? status : 'unknown';
+  const value = typeof status === 'string' && status.trim() ? status.trim().toLowerCase() : 'unknown';
+  const displayValue = formatServerStatus(value);
   const isRunning = value === 'running';
-  document.querySelector('#selected-server-status').textContent = value;
+  document.querySelector('#selected-server-status').textContent = displayValue;
   document.querySelector('#selected-server-status').classList.toggle('is-running', isRunning);
   document.querySelector('#selected-server-dot').classList.toggle('is-running', isRunning);
-  document.querySelector('#dashboard-server-status').textContent = value;
+  document.querySelector('#dashboard-server-status').textContent = displayValue;
   document.querySelector('.server-hero-meta .status-dot').classList.toggle('is-running', isRunning);
-  document.querySelector('#dashboard-status-heading').textContent = isRunning ? 'Server is online' : `Server is ${value}`;
+  document.querySelector('#dashboard-status-heading').textContent = `Server is ${displayValue}`;
+  if (selectedServer) selectedServer.status = value;
+}
+
+function setPowerTerminalState(state) {
+  const indicator = document.querySelector('#power-terminal-state');
+  indicator.textContent = state.toUpperCase();
+  indicator.dataset.state = state;
+}
+
+function appendPowerTerminalLog(type, message) {
+  const output = document.querySelector('#power-terminal-output');
+  const line = document.createElement('p');
+  line.className = `power-log-entry power-log-${type}`;
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+  output.append(line);
+  while (output.children.length > 40) output.firstElementChild.remove();
+  output.scrollTop = output.scrollHeight;
+}
+
+function resetPowerTerminal() {
+  document.querySelector('#power-terminal-output').replaceChildren();
+  appendPowerTerminalLog('system', 'Power action terminal ready.');
+  setPowerTerminalState('ready');
 }
 
 function openServer(server) {
   selectedServer = server;
   stopResourcePolling();
   resetResourceHistory();
+  resetPowerTerminal();
   document.querySelector('#mods-output').textContent = 'Ready. Choose a usage command above.';
   document.querySelector('#mods-output').classList.remove('is-error');
   document.querySelector('#server-address').textContent = 'Loading…';
@@ -1054,15 +1076,47 @@ document.querySelectorAll('[data-power]').forEach((button) => {
   button.addEventListener('click', async () => {
     const controls = [...document.querySelectorAll('[data-power]')];
     if (controls.some((control) => control.disabled)) return;
+    const identifier = selectedServer?.identifier;
+    if (!identifier) return;
     const signal = button.dataset.power;
+    const powerActions = {
+      start: { label: 'Starting', pendingStatus: 'starting', acceptedStatus: 'starting' },
+      restart: { label: 'Restarting', pendingStatus: 'restarting', acceptedStatus: 'restarting' },
+      stop: { label: 'Stopping', pendingStatus: 'stopping', acceptedStatus: 'offline' },
+      kill: { label: 'Killing', pendingStatus: 'offline', acceptedStatus: 'offline' },
+    };
+    const action = powerActions[signal];
+    if (!action) return;
     const label = button.querySelector('.power-label');
     const originalLabel = label.textContent;
     controls.forEach((control) => {
       control.disabled = true;
     });
-    label.textContent = `${originalLabel}…`;
+    label.textContent = `${action.label}…`;
+    appendPowerTerminalLog('command', `> power ${signal}`);
+    appendPowerTerminalLog('pending', `${action.label} server…`);
+    setPowerTerminalState('running');
+    updateServerStatus(action.pendingStatus);
     try {
-      await runPanelAction('power', { signal }, refreshResources, document.querySelector('#power-message'));
+      const result = await runPanelAction(
+        'power',
+        { signal },
+        async () => {
+          if (selectedServer?.identifier === identifier) await refreshResources();
+        },
+        document.querySelector('#power-message'),
+      );
+      if (selectedServer?.identifier !== identifier) return;
+      if (result) {
+        updateServerStatus(action.acceptedStatus);
+        appendPowerTerminalLog('success', `${signal[0].toUpperCase()}${signal.slice(1)} request accepted. Status: ${formatServerStatus(action.acceptedStatus)}.`);
+        setPowerTerminalState('success');
+      } else {
+        const message = document.querySelector('#power-message').textContent;
+        appendPowerTerminalLog('error', `Request failed: ${message}`);
+        setPowerTerminalState('error');
+        await refreshResources();
+      }
     } finally {
       controls.forEach((control) => {
         control.disabled = false;

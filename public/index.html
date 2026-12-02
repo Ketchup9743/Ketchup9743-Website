@@ -7,6 +7,7 @@
     <meta name="description" content="Ketchup9743 — developer portfolio.">
     <title>Ketchup9743 — Portfolio</title>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/devicon.min.css">
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -18,17 +19,8 @@
         </a>
         <nav class="navigation" aria-label="Main navigation">
           <a class="nav-link active" href="#/" data-route="#/">Home</a>
-          <button class="nav-link" id="settings-button" type="button" aria-expanded="false">Settings</button>
           <a class="nav-link nav-panel" href="#/auth" data-route="#/auth">Panel <span aria-hidden="true">↗</span></a>
         </nav>
-        <div class="settings-popover" id="settings-popover" hidden>
-          <p class="popover-title">Accent color</p>
-          <div class="swatches" role="group" aria-label="Choose an accent color">
-            <button class="swatch swatch-lilac" data-accent="lilac" aria-label="Lilac accent" aria-pressed="true"></button>
-            <button class="swatch swatch-cyan" data-accent="cyan" aria-label="Cyan accent" aria-pressed="false"></button>
-          </div>
-          <p class="popover-hint">A little color, still deep slate.</p>
-        </div>
       </header>
 
       <main id="home-view">
@@ -41,8 +33,6 @@
             <div class="orbit orbit-one"></div>
             <div class="orbit orbit-two"></div>
             <div class="orbit-core">K<span>.</span></div>
-            <span class="orbit-label orbit-label-top">BUILD / LEARN</span>
-            <span class="orbit-label orbit-label-bottom">REPEAT ↗</span>
             <span class="orbit-spark spark-one"></span>
             <span class="orbit-spark spark-two"></span>
           </div>
@@ -144,8 +134,18 @@
                 <button type="button" class="power-button power-start" data-power="start" aria-label="Start server"><span class="power-icon" aria-hidden="true">▶</span><span class="power-label">Start</span></button>
                 <button type="button" class="power-button power-restart" data-power="restart" aria-label="Restart server"><span class="power-icon" aria-hidden="true">↻</span><span class="power-label">Restart</span></button>
                 <button type="button" class="power-button power-stop" data-power="stop" aria-label="Stop server"><span class="power-icon" aria-hidden="true">■</span><span class="power-label">Stop</span></button>
+                <button type="button" class="power-button power-kill" data-power="kill" aria-label="Kill server immediately" title="Immediately force-stop the server"><span class="power-icon" aria-hidden="true">✕</span><span class="power-label">Kill</span></button>
               </div>
             </div>
+            <section class="power-terminal" aria-label="Server power action log">
+              <div class="power-terminal-heading">
+                <div><p class="section-index">POWER <span>/ TERMINAL</span></p><h2>Action log</h2></div>
+                <span class="power-terminal-state" id="power-terminal-state">READY</span>
+              </div>
+              <div class="power-terminal-output" id="power-terminal-output" role="log" aria-live="polite" aria-relevant="additions">
+                <p class="power-log-entry power-log-system">Power action terminal ready.</p>
+              </div>
+            </section>
             <div class="resource-grid">
               <article class="resource-card resource-cpu card">
                 <span class="resource-icon" aria-hidden="true">▤</span>
