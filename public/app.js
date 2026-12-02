@@ -13,11 +13,16 @@ const serverWorkspace = document.querySelector('#server-workspace');
 const panelActionMessage = document.querySelector('#panel-action-message');
 let selectedServer = null;
 let resourceTimer = null;
+let resourceRefreshInFlight = false;
 let consoleSocket = null;
 let consoleRequestId = 0;
 let currentDirectory = '/';
 let openFilePath = null;
 let startupVariables = [];
+const RESOURCE_POLL_INTERVAL_MS = 2000;
+const RESOURCE_HISTORY_LIMIT = 30;
+const resourceHistory = { cpu: [], memory: [], rx: [], tx: [] };
+let previousNetworkSample = null;
 
 function setRoute() {
   const route = window.location.hash;
@@ -229,9 +234,62 @@ function setResourceMetric(name, used, limit, formatter) {
   progress.setAttribute('aria-valuenow', String(percentage));
 }
 
+function resetResourceHistory() {
+  Object.values(resourceHistory).forEach((history) => {
+    history.length = 0;
+  });
+  previousNetworkSample = null;
+  document.querySelectorAll('.chart-line').forEach((line) => line.setAttribute('points', ''));
+  document.querySelector('#cpu-chart-current').textContent = '—';
+  document.querySelector('#memory-chart-current').textContent = '—';
+  document.querySelector('#network-chart-current').textContent = '—';
+}
+
+function addResourceSample(history, value) {
+  history.push(Math.max(0, Number(value) || 0));
+  if (history.length > RESOURCE_HISTORY_LIMIT) history.shift();
+}
+
+function setChartLine(selector, values, maximum) {
+  const line = document.querySelector(selector);
+  const points = values.map((value, index) => {
+    const x = (index / (RESOURCE_HISTORY_LIMIT - 1)) * 600;
+    const y = 150 - (Math.min(maximum, Math.max(0, value)) / maximum) * 150;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  if (points.length === 1) points.push(`1,${points[0].split(',')[1]}`);
+  line.setAttribute('points', points.join(' '));
+}
+
+function renderResourceCharts(result, limits) {
+  const cpuLimit = Number(limits.cpu);
+  const memoryLimit = Number(limits.memory) * 1024 * 1024;
+  const validCpuLimit = Number.isFinite(cpuLimit) && cpuLimit > 0;
+  const validMemoryLimit = Number.isFinite(memoryLimit) && memoryLimit > 0;
+  const cpuScale = Math.max(validCpuLimit ? cpuLimit : 100, ...resourceHistory.cpu, 1);
+  const memoryScale = Math.max(validMemoryLimit ? memoryLimit : 0, ...resourceHistory.memory, 1);
+  const networkScale = Math.max(...resourceHistory.rx, ...resourceHistory.tx, 1);
+
+  setChartLine('#cpu-chart-line', resourceHistory.cpu, cpuScale);
+  setChartLine('#memory-chart-line', resourceHistory.memory, memoryScale);
+  setChartLine('#network-rx-chart-line', resourceHistory.rx, networkScale);
+  setChartLine('#network-tx-chart-line', resourceHistory.tx, networkScale);
+
+  document.querySelector('#cpu-chart-top').textContent = `${cpuScale.toFixed(0)}%`;
+  document.querySelector('#cpu-chart-middle').textContent = `${(cpuScale / 2).toFixed(0)}%`;
+  document.querySelector('#memory-chart-top').textContent = formatBytes(memoryScale);
+  document.querySelector('#memory-chart-middle').textContent = formatBytes(memoryScale / 2);
+  document.querySelector('#network-chart-top').textContent = `${formatBytes(networkScale)}/s`;
+  document.querySelector('#network-chart-middle').textContent = `${formatBytes(networkScale / 2)}/s`;
+  document.querySelector('#cpu-chart-current').textContent = `${Number(result.cpu).toFixed(1)}%`;
+  document.querySelector('#memory-chart-current').textContent = `${formatBytes(result.memoryBytes)} / ${validMemoryLimit ? formatBytes(memoryLimit) : 'Unlimited'}`;
+  document.querySelector('#network-chart-current').textContent = `RX ${formatBytes(resourceHistory.rx[resourceHistory.rx.length - 1])}/s · TX ${formatBytes(resourceHistory.tx[resourceHistory.tx.length - 1])}/s`;
+}
+
 async function refreshResources() {
-  if (!selectedServer?.identifier) return;
+  if (!selectedServer?.identifier || resourceRefreshInFlight) return;
   const identifier = selectedServer.identifier;
+  resourceRefreshInFlight = true;
 
   try {
     const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(identifier)}/resources`);
@@ -245,8 +303,55 @@ async function refreshResources() {
     document.querySelector('#server-uptime').textContent = formatUptime(result.uptime);
     document.querySelector('#network-rx').textContent = formatBytes(result.networkRxBytes);
     document.querySelector('#network-tx').textContent = formatBytes(result.networkTxBytes);
+    addResourceSample(resourceHistory.cpu, result.cpu);
+    addResourceSample(resourceHistory.memory, result.memoryBytes);
+    const now = Date.now();
+    const elapsedSeconds = previousNetworkSample
+      ? Math.max((now - previousNetworkSample.time) / 1000, 0.1)
+      : RESOURCE_POLL_INTERVAL_MS / 1000;
+    const rxRate = previousNetworkSample && result.networkRxBytes >= previousNetworkSample.rx
+      ? (result.networkRxBytes - previousNetworkSample.rx) / elapsedSeconds
+      : 0;
+    const txRate = previousNetworkSample && result.networkTxBytes >= previousNetworkSample.tx
+      ? (result.networkTxBytes - previousNetworkSample.tx) / elapsedSeconds
+      : 0;
+    previousNetworkSample = { rx: result.networkRxBytes, tx: result.networkTxBytes, time: now };
+    addResourceSample(resourceHistory.rx, rxRate);
+    addResourceSample(resourceHistory.tx, txRate);
+    renderResourceCharts(result, limits);
   } catch (error) {
     document.querySelector('#resource-updated').textContent = error.message;
+  } finally {
+    resourceRefreshInFlight = false;
+  }
+}
+
+async function refreshDashboardAddress() {
+  if (!selectedServer?.identifier) return;
+  const identifier = selectedServer.identifier;
+  const addressElement = document.querySelector('#server-address');
+  const caption = document.querySelector('.resource-address-caption');
+  addressElement.textContent = 'Loading…';
+  caption.textContent = 'Primary allocation';
+
+  try {
+    const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(identifier)}/network`);
+    if (selectedServer?.identifier !== identifier) return;
+    const allocations = Array.isArray(result.data) ? result.data : [];
+    const allocation = allocations.find((item) => item.primary) || allocations[0];
+    if (!allocation) {
+      addressElement.textContent = 'Not assigned';
+      return;
+    }
+    const host = allocation.alias || allocation.ip || '';
+    const formattedHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
+    addressElement.textContent = host
+      ? `${formattedHost}${allocation.port ? `:${allocation.port}` : ''}`
+      : 'Not available';
+  } catch (error) {
+    if (selectedServer?.identifier !== identifier) return;
+    addressElement.textContent = 'Unavailable';
+    caption.textContent = error.message;
   }
 }
 
@@ -265,12 +370,16 @@ function updateServerStatus(status) {
   document.querySelector('#selected-server-status').classList.toggle('is-running', isRunning);
   document.querySelector('#selected-server-dot').classList.toggle('is-running', isRunning);
   document.querySelector('#dashboard-server-status').textContent = value;
+  document.querySelector('.server-hero-meta .status-dot').classList.toggle('is-running', isRunning);
   document.querySelector('#dashboard-status-heading').textContent = isRunning ? 'Server is online' : `Server is ${value}`;
 }
 
 function openServer(server) {
   selectedServer = server;
   stopResourcePolling();
+  resetResourceHistory();
+  document.querySelector('#server-address').textContent = 'Loading…';
+  document.querySelector('.resource-address-caption').textContent = 'Primary allocation';
   disconnectConsole(false);
   serverListSection.hidden = true;
   serverWorkspace.hidden = false;
@@ -299,7 +408,8 @@ function selectServerTab(tab) {
   stopResourcePolling();
   if (tab === 'dashboard') {
     refreshResources();
-    resourceTimer = setInterval(refreshResources, 5000);
+    refreshDashboardAddress();
+    resourceTimer = setInterval(refreshResources, RESOURCE_POLL_INTERVAL_MS);
   }
   if (tab !== 'console') disconnectConsole(false);
   if (tab === 'console') appendConsoleLine('Select Connect to open the server console.');
@@ -882,9 +992,24 @@ function disconnectConsole(updateMessage = true) {
 }
 
 document.querySelectorAll('[data-power]').forEach((button) => {
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
+    const controls = [...document.querySelectorAll('[data-power]')];
+    if (controls.some((control) => control.disabled)) return;
     const signal = button.dataset.power;
-    runPanelAction('power', { signal }, refreshResources, document.querySelector('#power-message'));
+    const label = button.querySelector('.power-label');
+    const originalLabel = label.textContent;
+    controls.forEach((control) => {
+      control.disabled = true;
+    });
+    label.textContent = `${originalLabel}…`;
+    try {
+      await runPanelAction('power', { signal }, refreshResources, document.querySelector('#power-message'));
+    } finally {
+      controls.forEach((control) => {
+        control.disabled = false;
+      });
+      label.textContent = originalLabel;
+    }
   });
 });
 

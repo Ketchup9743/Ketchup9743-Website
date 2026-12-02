@@ -19,8 +19,8 @@ Store `PANEL_PASSWORD`, `SESSION_SECRET`, and `PTERO_API_KEY` as Cloudflare secr
 
 The authenticated panel includes:
 
-- Live CPU, memory, disk, network, and uptime metrics. Resource values refresh every five seconds and show used/max; a zero limit is shown as unlimited.
-- Dashboard power controls and the Pterodactyl WebSocket console.
+- Live CPU, memory, disk, network, and uptime metrics. Resource values refresh every two seconds and show used/max; a zero limit is shown as unlimited. The dashboard includes rolling CPU, memory, and network-throughput charts plus the primary allocation address.
+- Immediate Start, Restart, and Stop controls, and the Pterodactyl WebSocket console.
 - Server file browsing, text editing, folder creation, rename, and delete.
 - Database, schedule, subuser, backup, network, startup, settings, and activity views with supported Client API actions.
 - A Mods tab reserved for the custom commands you choose to add.

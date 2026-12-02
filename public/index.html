@@ -177,34 +177,73 @@
               <div>
                 <p class="section-index">SERVER <span>/ OVERVIEW</span></p>
                 <h1 id="dashboard-server-name">Server</h1>
-                <p class="server-hero-meta"><span class="status-dot"></span><span id="dashboard-server-status">Unknown</span><span class="hero-separator">•</span> Identifier: <span id="dashboard-server-id">—</span></p>
+                <p class="server-hero-meta"><span class="status-dot"></span><span id="dashboard-server-status">Unknown</span><span class="hero-separator">•</span> Uptime: <span id="server-uptime">—</span><span class="hero-separator">•</span> ID: <span id="dashboard-server-id">—</span></p>
               </div>
-              <span class="server-hero-mark" aria-hidden="true">⌁</span>
+              <div class="power-controls" role="group" aria-label="Server power controls">
+                <button type="button" class="power-button power-start" data-power="start" aria-label="Start server"><span class="power-icon" aria-hidden="true">▶</span><span class="power-label">Start</span></button>
+                <button type="button" class="power-button power-restart" data-power="restart" aria-label="Restart server"><span class="power-icon" aria-hidden="true">↻</span><span class="power-label">Restart</span></button>
+                <button type="button" class="power-button power-stop" data-power="stop" aria-label="Stop server"><span class="power-icon" aria-hidden="true">■</span><span class="power-label">Stop</span></button>
+              </div>
             </div>
             <div class="resource-grid">
-              <article class="resource-card card">
+              <article class="resource-card resource-cpu card">
                 <span class="resource-icon" aria-hidden="true">▤</span>
                 <div class="resource-details"><p>CPU</p><strong><span id="server-cpu-used">—</span> <span class="resource-divider">/</span> <span id="server-cpu-limit">—</span></strong><div class="resource-meter" role="progressbar" aria-label="CPU usage" aria-valuemin="0" aria-valuemax="100"><span id="server-cpu-meter"></span></div></div>
               </article>
-              <article class="resource-card card">
+              <article class="resource-card resource-memory card">
                 <span class="resource-icon" aria-hidden="true">▧</span>
                 <div class="resource-details"><p>Memory</p><strong><span id="server-memory-used">—</span> <span class="resource-divider">/</span> <span id="server-memory-limit">—</span></strong><div class="resource-meter" role="progressbar" aria-label="Memory usage" aria-valuemin="0" aria-valuemax="100"><span id="server-memory-meter"></span></div></div>
               </article>
-              <article class="resource-card card">
+              <article class="resource-card resource-disk card">
                 <span class="resource-icon" aria-hidden="true">▥</span>
                 <div class="resource-details"><p>Storage</p><strong><span id="server-disk-used">—</span> <span class="resource-divider">/</span> <span id="server-disk-limit">—</span></strong><div class="resource-meter" role="progressbar" aria-label="Storage usage" aria-valuemin="0" aria-valuemax="100"><span id="server-disk-meter"></span></div></div>
               </article>
+              <article class="resource-card resource-address card">
+                <span class="resource-icon" aria-hidden="true">⌘</span>
+                <div class="resource-details"><p>Address</p><strong id="server-address">Loading…</strong><span class="resource-address-caption">Primary allocation</span></div>
+              </article>
             </div>
+            <section class="dashboard-charts" aria-label="Live resource charts">
+              <article class="chart-card card">
+                <div class="chart-heading"><h2>CPU Load</h2><strong id="cpu-chart-current">—</strong></div>
+                <div class="chart-plot">
+                  <div class="chart-axis"><span id="cpu-chart-top">100%</span><span id="cpu-chart-middle">50%</span><span>0%</span></div>
+                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="CPU use over the last minute">
+                    <line class="chart-grid-line" x1="0" y1="0" x2="600" y2="0"></line><line class="chart-grid-line" x1="0" y1="75" x2="600" y2="75"></line><line class="chart-grid-line" x1="0" y1="150" x2="600" y2="150"></line>
+                    <polyline class="chart-line chart-line-cpu" id="cpu-chart-line" points=""></polyline>
+                  </svg>
+                </div>
+                <p class="chart-caption">Live sample every 2 seconds</p>
+              </article>
+              <article class="chart-card card">
+                <div class="chart-heading"><h2>Memory</h2><strong id="memory-chart-current">—</strong></div>
+                <div class="chart-plot">
+                  <div class="chart-axis"><span id="memory-chart-top">—</span><span id="memory-chart-middle">—</span><span>0</span></div>
+                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Memory use over the last minute">
+                    <line class="chart-grid-line" x1="0" y1="0" x2="600" y2="0"></line><line class="chart-grid-line" x1="0" y1="75" x2="600" y2="75"></line><line class="chart-grid-line" x1="0" y1="150" x2="600" y2="150"></line>
+                    <polyline class="chart-line chart-line-memory" id="memory-chart-line" points=""></polyline>
+                  </svg>
+                </div>
+                <p class="chart-caption">Used memory over the last minute</p>
+              </article>
+              <article class="chart-card card">
+                <div class="chart-heading"><h2>Network Throughput</h2><strong id="network-chart-current">—</strong></div>
+                <div class="chart-plot">
+                  <div class="chart-axis"><span id="network-chart-top">—</span><span id="network-chart-middle">—</span><span>0</span></div>
+                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Network throughput over the last minute">
+                    <line class="chart-grid-line" x1="0" y1="0" x2="600" y2="0"></line><line class="chart-grid-line" x1="0" y1="75" x2="600" y2="75"></line><line class="chart-grid-line" x1="0" y1="150" x2="600" y2="150"></line>
+                    <polyline class="chart-line chart-line-rx" id="network-rx-chart-line" points=""></polyline>
+                    <polyline class="chart-line chart-line-tx" id="network-tx-chart-line" points=""></polyline>
+                  </svg>
+                </div>
+                <div class="chart-legend"><span class="legend-rx">RX</span><span class="legend-tx">TX</span><span class="chart-caption">Last minute</span></div>
+              </article>
+            </section>
             <div class="dashboard-bottom">
               <article class="card dashboard-note">
                 <div class="card-heading"><p class="section-index">LIVE STATUS</p><span id="resource-updated" class="resource-updated">Waiting for stats…</span></div>
                 <h2 id="dashboard-status-heading">Status unavailable</h2>
-                <p>Uptime: <strong id="server-uptime">—</strong> <span class="hero-separator">·</span> Network RX: <strong id="network-rx">—</strong> <span class="hero-separator">·</span> TX: <strong id="network-tx">—</strong></p>
-                <div class="power-controls" role="group" aria-label="Server power controls">
-                  <button type="button" class="power-button power-start" data-power="start">Start</button>
-                  <button type="button" class="power-button" data-power="restart">Restart</button>
-                  <button type="button" class="power-button power-stop" data-power="stop">Stop</button>
-                </div>
+                <p>Network RX: <strong id="network-rx">—</strong> <span class="hero-separator">·</span> TX: <strong id="network-tx">—</strong></p>
               </article>
             </div>
             <p class="panel-message" id="power-message" role="status" aria-live="polite" hidden></p>
