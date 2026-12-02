@@ -810,69 +810,65 @@ function connectConsole() {
   if (!selectedServer?.identifier || consoleSocket) return;
   const identifier = selectedServer.identifier;
   const requestId = ++consoleRequestId;
-  setConsoleConnected(false, 'Requesting a short-lived console ticket…');
-  apiGet(`/api/pterodactyl/servers/${encodeURIComponent(identifier)}/console`)
-    .then(({ socket, token }) => {
-      if (requestId !== consoleRequestId || selectedServer?.identifier !== identifier
-        || document.querySelector('#tab-console').hidden) return;
-      const socketUrl = new URL(socket);
-      if (socketUrl.protocol !== 'wss:' && socketUrl.protocol !== 'ws:') throw new Error('Pterodactyl returned an invalid console URL.');
-      if (window.location.protocol === 'https:' && socketUrl.protocol !== 'wss:') throw new Error('The console requires a secure WebSocket URL (wss).');
-      const ws = new WebSocket(socketUrl.toString());
-      consoleSocket = ws;
-      let authenticated = false;
-      let failureMessage = '';
-      const connectionTimer = setTimeout(() => {
-        if (consoleSocket !== ws || authenticated) return;
-        failureMessage = ws.readyState === WebSocket.OPEN
-          ? 'Console authentication timed out. Check the Pterodactyl API key permissions and Wings configuration.'
-          : 'Console connection timed out. Check that the Wings WebSocket address, TLS certificate, and port are reachable from your browser.';
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = `${protocol}//${window.location.host}/api/pterodactyl/servers/${encodeURIComponent(identifier)}/console`;
+  setConsoleConnected(false, 'Connecting through this site to Pterodactyl…');
+  try {
+    const ws = new WebSocket(url);
+    consoleSocket = ws;
+    let authenticated = false;
+    let failureMessage = '';
+    const connectionTimer = setTimeout(() => {
+      if (consoleSocket !== ws || authenticated) return;
+      failureMessage = 'The site did not receive a console authentication response from Wings in time.';
+      setConsoleConnected(false, failureMessage);
+      ws.close();
+    }, 20000);
+    setConsoleConnected(false, 'Connecting through this site to Pterodactyl…');
+    ws.addEventListener('open', () => {
+      if (requestId !== consoleRequestId) ws.close();
+    });
+    ws.addEventListener('message', (message) => {
+      let event;
+      try {
+        event = JSON.parse(message.data);
+      } catch {
+        appendConsoleLine(message.data);
+        return;
+      }
+      if (event.event === 'console output') appendConsoleLine(Array.isArray(event.args) ? event.args.join('\n') : '');
+      else if (event.event === 'status') updateServerStatus(event.args?.[0] || 'unknown');
+      else if (event.event === 'auth success') {
+        authenticated = true;
+        clearTimeout(connectionTimer);
+        ws.send(JSON.stringify({ event: 'send logs', args: [] }));
+        setConsoleConnected(true, 'Console connected.');
+      } else if (event.event === 'auth error') {
+        failureMessage = `Pterodactyl console error: ${event.args?.[0] || 'unknown error'}`;
+        appendConsoleLine(failureMessage);
         setConsoleConnected(false, failureMessage);
         ws.close();
-      }, 15000);
-      setConsoleConnected(false, 'Connecting to the server console…');
-      ws.addEventListener('open', () => {
-        ws.send(JSON.stringify({ event: 'auth', args: [token] }));
-      });
-      ws.addEventListener('message', (message) => {
-        let event;
-        try {
-          event = JSON.parse(message.data);
-        } catch {
-          appendConsoleLine(message.data);
-          return;
-        }
-        if (event.event === 'console output') appendConsoleLine(Array.isArray(event.args) ? event.args.join('\n') : '');
-        else if (event.event === 'status') updateServerStatus(event.args?.[0] || 'unknown');
-        else if (event.event === 'auth success') {
-          authenticated = true;
-          clearTimeout(connectionTimer);
-          ws.send(JSON.stringify({ event: 'send logs', args: [] }));
-          setConsoleConnected(true, 'Console connected.');
-        }
-        else if (event.event === 'auth error') {
-          failureMessage = `Pterodactyl rejected console authentication: ${event.args?.[0] || 'unknown error'}`;
-          appendConsoleLine(failureMessage);
-          setConsoleConnected(false, failureMessage);
-          ws.close();
-        } else if (event.event === 'token expiring') appendConsoleLine('Console access ticket is expiring; reconnect if the session closes.');
-      });
-      ws.addEventListener('error', () => {
-        failureMessage = 'Could not reach the Pterodactyl console. Check Wings WebSocket reachability, TLS, firewall/port settings, and console permissions.';
-        setConsoleConnected(false, failureMessage);
-      });
-      ws.addEventListener('close', (event) => {
-        clearTimeout(connectionTimer);
-        if (consoleSocket === ws) consoleSocket = null;
-        const messageText = failureMessage
-          || (event.code === 1000 ? 'Console disconnected.' : `Console connection closed (${event.code}). Check Wings connectivity and API key permissions.`);
-        setConsoleConnected(false, messageText);
-      });
-    })
-    .catch((error) => {
-      if (requestId !== consoleRequestId) return;
-      setConsoleConnected(false, error.message);
+      } else if (event.event === 'token expiring') {
+        appendConsoleLine('Console access ticket is expiring; reconnect if the session closes.');
+      }
     });
+    ws.addEventListener('error', () => {
+      failureMessage = 'The site could not establish its proxied console connection.';
+      setConsoleConnected(false, failureMessage);
+    });
+    ws.addEventListener('close', (event) => {
+      clearTimeout(connectionTimer);
+      if (consoleSocket === ws) consoleSocket = null;
+      const messageText = failureMessage
+        ? `${failureMessage}${event.code === 1000 ? '' : ` (close code ${event.code})`}`
+        : event.code === 1000
+          ? 'Console disconnected.'
+          : `Console connection closed (${event.code})${event.reason ? `: ${event.reason}` : ''}.`;
+      setConsoleConnected(false, messageText);
+    });
+  } catch (error) {
+    if (requestId === consoleRequestId) setConsoleConnected(false, error.message);
+  }
 }
 
 function disconnectConsole(updateMessage = true) {

@@ -1,4 +1,7 @@
-const sessionLifetime = 8 * 60 * 60 * 1000;
+export const SESSION_TTL_SECONDS = Object.freeze({
+  standard: 8 * 60 * 60,
+  remembered: 30 * 24 * 60 * 60,
+});
 const encoder = new TextEncoder();
 
 function base64UrlEncode(bytes) {
@@ -38,9 +41,9 @@ export function isSameOrigin(request) {
   return !fetchSite || fetchSite === 'same-origin' || fetchSite === 'none';
 }
 
-export function createSessionCookie(token, request) {
+export function createSessionCookie(token, request, lifetimeSeconds = SESSION_TTL_SECONDS.standard) {
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
-  const maxAge = token ? Math.floor(sessionLifetime / 1000) : 0;
+  const maxAge = token ? lifetimeSeconds : 0;
   return `panel_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 }
 
@@ -55,13 +58,16 @@ export async function verifyCredentials(username, password, env) {
   return validUsername && validPassword;
 }
 
-export async function createSessionToken(username, secret) {
+export async function createSessionToken(username, secret, lifetimeSeconds = SESSION_TTL_SECONDS.standard) {
+  if (!Object.values(SESSION_TTL_SECONDS).includes(lifetimeSeconds)) {
+    throw new Error('Invalid session lifetime.');
+  }
   const key = await getSigningKey(secret);
   const id = crypto.randomUUID();
   const payload = base64UrlEncode(encoder.encode(JSON.stringify({
     id,
     username,
-    expiresAt: Date.now() + sessionLifetime,
+    expiresAt: Date.now() + lifetimeSeconds * 1000,
   })));
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(payload));
   const token = `${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
