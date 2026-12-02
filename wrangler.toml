@@ -1,3 +1,7 @@
 name = "ketchup9743-website"
 pages_build_output_dir = "./public"
 compatibility_date = "2026-12-02"
+
+[[kv_namespaces]]
+binding = "PANEL_SESSIONS"
+id = "b7237d8087ad4d7dbdc6b8ab70678250"
