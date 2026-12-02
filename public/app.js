@@ -69,9 +69,18 @@ async function loadServers() {
       window.location.hash = '#/auth';
       return;
     }
-    if (!response.ok) throw new Error(`Server list request failed (${response.status}).`);
 
-    const result = await response.json();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error(`Server list endpoint returned invalid JSON (${response.status}).`);
+    }
+    if (!response.ok) {
+      throw new Error(typeof result.error === 'string'
+        ? result.error
+        : `Server list request failed (${response.status}).`);
+    }
     if (!Array.isArray(result.data)) throw new Error('The server returned an invalid server list.');
     if (result.data.length === 0) {
       panelMessage.textContent = 'No servers are available for this account.';
