@@ -1,3 +1,10 @@
 {
-  "technologies": []
+  "technologies": [
+    { "name": "C#", "level": "Advanced" },
+    { "name": "Python", "level": "Intermediate" },
+    { "name": "HTML/CSS", "level": "Intermediate" },
+    { "name": "Java", "level": "Beginner" },
+    { "name": "JavaScript", "level": "Intermediate" },
+    { "name": "SCSS", "level": "Advanced" }
+  ]
 }

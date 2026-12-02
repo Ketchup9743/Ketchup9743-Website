@@ -76,15 +76,18 @@ if (savedAccent && document.querySelector(`[data-accent="${savedAccent}"]`)) {
 async function loadTechStack() {
   const list = document.querySelector('#tech-stack-list');
   const message = document.querySelector('#tech-stack-message');
+  message.hidden = true;
+  message.textContent = '';
+  message.classList.remove('is-error');
   try {
     const response = await fetch('/tech.json', {
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     });
-    if (!response.ok) throw new Error(`Couldn't load tech.json (${response.status}).`);
+    if (!response.ok) throw new Error(`Couldn't load the technology list (${response.status}).`);
     const data = await response.json();
     if (!data || !Array.isArray(data.technologies)) {
-      throw new Error('tech.json must contain a technologies array.');
+      throw new Error('The technology data must contain a technologies array.');
     }
     if (data.technologies.some((technology) => (
       !technology || typeof technology.name !== 'string' || !technology.name.trim()
@@ -102,7 +105,7 @@ async function loadTechStack() {
       name.textContent = 'No technologies added yet';
       const level = document.createElement('span');
       level.className = 'stack-level';
-      level.textContent = 'Edit tech.json';
+      level.textContent = 'Nothing to show';
       emptyRow.append(name, level);
       list.append(emptyRow);
       return;
@@ -128,6 +131,7 @@ async function loadTechStack() {
     list.replaceChildren();
     message.textContent = error.message;
     message.classList.add('is-error');
+    message.hidden = false;
   }
 }
 
@@ -355,6 +359,59 @@ async function refreshDashboardAddress() {
   }
 }
 
+async function runModsCommand(command) {
+  const output = document.querySelector('#mods-output');
+  const buttons = [...document.querySelectorAll('[data-mod-command]')];
+  if (buttons.some((button) => button.disabled)) return;
+  if (!selectedServer?.identifier) {
+    output.textContent = 'No server is selected.';
+    output.classList.add('is-error');
+    return;
+  }
+
+  const identifier = selectedServer.identifier;
+  buttons.forEach((button) => {
+    button.disabled = true;
+  });
+  output.classList.remove('is-error');
+  output.textContent = `> ${command}\nFetching current usage…`;
+
+  try {
+    const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(identifier)}/resources`);
+    if (selectedServer?.identifier !== identifier) return;
+    const limits = selectedServer.limits || {};
+    let metric;
+
+    if (command === 'usage --memory') {
+      metric = `RAM usage: ${formatBytes(result.memoryBytes)} / ${formatUsageLimit(limits.memory, 1024 * 1024, formatBytes)}`;
+    } else if (command === 'usage --cpu') {
+      const used = Number.isFinite(result.cpu) ? `${result.cpu.toFixed(1)}%` : 'Not available';
+      metric = `CPU usage: ${used} / ${formatUsageLimit(limits.cpu, 1, (value) => `${value}%`)}`;
+    } else if (command === 'usage --storage') {
+      metric = `Storage usage: ${formatBytes(result.diskBytes)} / ${formatUsageLimit(limits.disk, 1024 * 1024, formatBytes)}`;
+    } else {
+      throw new Error('Unsupported Mods command.');
+    }
+
+    output.textContent = `> ${command}\n${metric}\nUpdated ${new Date().toLocaleTimeString()}`;
+  } catch (error) {
+    if (selectedServer?.identifier !== identifier) return;
+    output.textContent = `> ${command}\nError: ${error.message}`;
+    output.classList.add('is-error');
+  } finally {
+    buttons.forEach((button) => {
+      button.disabled = false;
+    });
+  }
+}
+
+function formatUsageLimit(limit, multiplier, formatter) {
+  const value = Number(limit);
+  if (value === 0) return 'Unlimited';
+  if (!Number.isFinite(value) || value < 0) return 'Not available';
+  return formatter(value * multiplier);
+}
+
 function formatUptime(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return '—';
   const days = Math.floor(seconds / 86400);
@@ -378,6 +435,8 @@ function openServer(server) {
   selectedServer = server;
   stopResourcePolling();
   resetResourceHistory();
+  document.querySelector('#mods-output').textContent = 'Ready. Choose a usage command above.';
+  document.querySelector('#mods-output').classList.remove('is-error');
   document.querySelector('#server-address').textContent = 'Loading…';
   document.querySelector('.resource-address-caption').textContent = 'Primary allocation';
   disconnectConsole(false);
@@ -1011,6 +1070,10 @@ document.querySelectorAll('[data-power]').forEach((button) => {
       label.textContent = originalLabel;
     }
   });
+});
+
+document.querySelectorAll('[data-mod-command]').forEach((button) => {
+  button.addEventListener('click', () => runModsCommand(button.dataset.modCommand));
 });
 
 document.querySelector('#console-connect').addEventListener('click', connectConsole);

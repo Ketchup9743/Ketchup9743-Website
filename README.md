@@ -23,7 +23,7 @@ The authenticated panel includes:
 - Immediate Start, Restart, and Stop controls, and the Pterodactyl WebSocket console.
 - Server file browsing, text editing, folder creation, rename, and delete.
 - Database, schedule, subuser, backup, network, startup, settings, and activity views with supported Client API actions.
-- A Mods tab reserved for the custom commands you choose to add.
+- A Mods tab with read-only `usage --memory`, `usage --cpu`, and `usage --storage` commands. Each fetches fresh used/max resource values from Pterodactyl.
 - The portfolio tech stack is loaded from `public/tech.json`; edit its `technologies` array with `{ "name": "...", "level": "..." }` entries.
 
 Actions are limited by the permissions of the configured Pterodactyl Client API key. Console access is proxied through Pages using a short-lived ticket and the panel's origin; the API key and ticket remain server-side. File deletes, backup restores, server reinstall, and power operations can affect server data or availability.
