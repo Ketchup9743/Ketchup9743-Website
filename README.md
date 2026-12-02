@@ -22,8 +22,11 @@ The authenticated panel includes:
 - Dashboard power controls and the Pterodactyl WebSocket console.
 - Server file browsing, text editing, folder creation, rename, and delete.
 - Database, schedule, subuser, backup, network, startup, settings, and activity views with supported Client API actions.
+- A Mods page reserved for the custom commands you choose to add.
 
 Actions are limited by the permissions of the configured Pterodactyl Client API key. Console access connects to the Pterodactyl WebSocket using a short-lived ticket; the API key remains server-side. File deletes, backup restores, server reinstall, and power operations can affect server data or availability.
+
+The browser must be able to reach the Wings WebSocket address returned by Pterodactyl over `wss://`, with a valid TLS certificate. If the console still cannot connect, check Wings reachability, firewall/port settings, origin allowlisting, and the Client API key's console permission.
 
 ## Local checks
 

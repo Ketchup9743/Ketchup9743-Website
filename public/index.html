@@ -17,9 +17,10 @@
           <span>Ketchup9743</span>
         </a>
         <nav class="navigation" aria-label="Main navigation">
-          <a class="nav-link active" href="#/">Home</a>
+          <a class="nav-link active" href="#/" data-route="#/">Home</a>
           <button class="nav-link" id="settings-button" type="button" aria-expanded="false">Settings</button>
-          <a class="nav-link nav-panel" href="#/auth">Panel <span aria-hidden="true">↗</span></a>
+          <a class="nav-link" href="#/mods" data-route="#/mods">Mods</a>
+          <a class="nav-link nav-panel" href="#/auth" data-route="#/auth">Panel <span aria-hidden="true">↗</span></a>
         </nav>
         <div class="settings-popover" id="settings-popover" hidden>
           <p class="popover-title">Accent color</p>
@@ -122,6 +123,16 @@
           <span class="footer-center"><span></span> MADE BY KETCHUP9743</span>
           <a href="#/" class="back-top">BACK TO TOP ↑</a>
         </footer>
+      </main>
+
+      <main id="mods-view" class="standalone-view mods-view" hidden>
+        <a class="back-link" href="#/">← Back to portfolio</a>
+        <section class="card mods-card">
+          <p class="section-index">CUSTOM <span>/ MODS</span></p>
+          <h1>Mods</h1>
+          <p class="mods-description">Custom commands will go here. Tell me the command names and what each one should do, and I can add them.</p>
+          <p class="mods-empty">No custom commands are configured yet.</p>
+        </section>
       </main>
 
       <main id="auth-view" class="standalone-view" hidden>

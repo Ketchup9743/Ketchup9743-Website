@@ -549,68 +549,81 @@ h1, h2, h3, p { margin-top: 0; }
 .panel-workspace-view {
   width: min(1400px, calc(100% - 48px));
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
-.panel-workspace-view .section-index { font-size: 10px; }
+.panel-workspace-view .section-index { font-size: 12px; }
 .panel-workspace-view .back-link,
 .panel-workspace-view .server-back,
-.panel-workspace-view .logout-button { font-size: 13px; }
-.panel-workspace-view .panel-brand { font-size: 12px; }
-.panel-workspace-view .panel-brand-mark { font-size: 15px; }
-.panel-workspace-view .panel-action-message { font-size: 14px; }
-.panel-workspace-view .card h2 { font-size: 20px; }
-.panel-workspace-view .panel-message { font-size: 14px; }
-.panel-workspace-view .server-name { font-size: 14px; }
-.panel-workspace-view .server-meta { font-size: 12px; }
-.panel-workspace-view .server-state { font-size: 11px; }
-.panel-workspace-view .selected-server strong { font-size: 16px; }
-.panel-workspace-view .selected-server-status { font-size: 12px; }
-.panel-workspace-view .server-tab { font-size: 13px; }
-.panel-workspace-view .server-hero h1 { font-size: clamp(28px, 4vw, 36px); }
-.panel-workspace-view .server-hero-meta { font-size: 13px; }
-.panel-workspace-view .resource-card p { font-size: 12px; }
-.panel-workspace-view .resource-card strong { font-size: 16px; }
-.panel-workspace-view .resource-updated { font-size: 11px; }
-.panel-workspace-view .dashboard-note h2 { font-size: 18px; }
+.panel-workspace-view .logout-button { font-size: 14px; }
+.panel-workspace-view .panel-brand { font-size: 13px; }
+.panel-workspace-view .panel-brand-mark { font-size: 16px; }
+.panel-workspace-view .panel-action-message { font-size: 15px; }
+.panel-workspace-view .card h2 { font-size: 22px; }
+.panel-workspace-view .panel-message { font-size: 15px; }
+.panel-workspace-view .server-name { font-size: 16px; }
+.panel-workspace-view .server-meta { font-size: 14px; }
+.panel-workspace-view .server-state { font-size: 12px; }
+.panel-workspace-view .selected-server strong { font-size: 18px; }
+.panel-workspace-view .selected-server-status { font-size: 13px; }
+.panel-workspace-view .server-tab { font-size: 14px; }
+.panel-workspace-view .server-hero h1 { font-size: clamp(30px, 4vw, 40px); }
+.panel-workspace-view .server-hero-meta { font-size: 14px; }
+.panel-workspace-view .resource-card p { font-size: 14px; }
+.panel-workspace-view .resource-card strong { font-size: 18px; }
+.panel-workspace-view .resource-updated { font-size: 12px; }
+.panel-workspace-view .dashboard-note h2 { font-size: 20px; }
 .panel-workspace-view .dashboard-note > p:last-child,
-.panel-workspace-view .quick-link { font-size: 13px; }
+.panel-workspace-view .quick-link { font-size: 14px; }
 .panel-workspace-view .power-button,
 .panel-workspace-view .action-button,
 .panel-workspace-view .secondary-button,
-.panel-workspace-view .danger-button { min-height: 36px; padding: 8px 12px; font-size: 13px; }
+.panel-workspace-view .danger-button { min-height: 40px; padding: 9px 14px; font-size: 14px; }
 .panel-workspace-view .console-connection,
-.panel-workspace-view .console-form label { font-size: 12px; }
+.panel-workspace-view .console-form label { font-size: 13px; }
 .panel-workspace-view .console-output,
-.panel-workspace-view .startup-command { font-size: 12px; }
+.panel-workspace-view .startup-command { font-size: 13px; }
 .panel-workspace-view .console-form input,
 .panel-workspace-view .file-toolbar input,
 .panel-workspace-view .inline-create-form input,
 .panel-workspace-view .schedule-create-form input,
-.panel-workspace-view .settings-form input { height: 40px; font-size: 13px; }
-.panel-workspace-view .file-open { font-size: 13px; }
-.panel-workspace-view .file-meta { font-size: 11px; }
-.panel-workspace-view .detail-description { font-size: 13px; }
-.panel-workspace-view .detail-label { font-size: 10px; }
+.panel-workspace-view .settings-form input { height: 42px; font-size: 14px; }
+.panel-workspace-view .file-open { font-size: 14px; }
+.panel-workspace-view .file-meta { font-size: 12px; }
+.panel-workspace-view .detail-description { font-size: 14px; }
+.panel-workspace-view .detail-label { font-size: 11px; }
 .panel-workspace-view .inline-create-form label,
 .panel-workspace-view .settings-form label,
-.panel-workspace-view .schedule-create-form label { font-size: 12px; }
+.panel-workspace-view .schedule-create-form label { font-size: 13px; }
 .panel-workspace-view .permission-options legend,
-.panel-workspace-view .permission-options label { font-size: 12px; }
-.panel-workspace-view .data-title { font-size: 14px; }
+.panel-workspace-view .permission-options label { font-size: 13px; }
+.panel-workspace-view .data-title { font-size: 15px; }
 .panel-workspace-view .data-detail,
-.panel-workspace-view .schedule-task { font-size: 11px; }
+.panel-workspace-view .schedule-task { font-size: 13px; }
 .panel-workspace-view .danger-zone > p:nth-child(2),
 .panel-workspace-view .variable-description,
 .panel-workspace-view .allocation-host,
-.panel-workspace-view .empty-detail { font-size: 13px; }
-.panel-workspace-view .variable-input { height: 38px; font-size: 12px; }
+.panel-workspace-view .empty-detail { font-size: 14px; }
+.panel-workspace-view .data-detail { font-size: 13px; }
+.panel-workspace-view .variable-input { height: 42px; font-size: 13px; }
 .panel-workspace-view .variable-name,
-.panel-workspace-view .allocation-address { font-size: 13px; }
+.panel-workspace-view .allocation-address { font-size: 14px; }
 .panel-workspace-view .variable-state,
-.panel-workspace-view .allocation-primary { font-size: 11px; }
+.panel-workspace-view .allocation-primary { font-size: 12px; }
+
+.mods-card { margin-top: 35px; padding: 28px; }
+.mods-card h1 { margin: 0 0 12px; font-family: var(--display); font-size: 30px; font-weight: 500; }
+.mods-description { max-width: 560px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+.mods-empty { margin: 24px 0 0; padding: 14px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 14px; }
 
 @media (max-width: 680px) {
   .panel-workspace-view { width: calc(100% - 24px); }
+}
+
+@media (max-width: 380px) {
+  .wordmark { gap: 5px; font-size: 10px; }
+  .wordmark-mark { width: 24px; height: 24px; }
+  .navigation { gap: 0; }
+  .nav-link { padding: 0 5px; font-size: 9px; }
 }

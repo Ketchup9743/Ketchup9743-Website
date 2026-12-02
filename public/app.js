@@ -2,6 +2,7 @@ const root = document.documentElement;
 const settingsButton = document.querySelector('#settings-button');
 const settingsPopover = document.querySelector('#settings-popover');
 const homeView = document.querySelector('#home-view');
+const modsView = document.querySelector('#mods-view');
 const authView = document.querySelector('#auth-view');
 const panelView = document.querySelector('#panel-view');
 const loginForm = document.querySelector('#login-form');
@@ -25,9 +26,17 @@ function setRoute() {
     stopResourcePolling();
     disconnectConsole(false);
   }
-  homeView.hidden = route === '#/auth' || route === '#/panel';
+  homeView.hidden = ['#/auth', '#/panel', '#/mods'].includes(route);
+  modsView.hidden = route !== '#/mods';
   authView.hidden = route !== '#/auth';
   panelView.hidden = route !== '#/panel';
+  document.querySelectorAll('.navigation a[data-route]').forEach((link) => {
+    const target = link.dataset.route;
+    const active = route === target
+      || (target === '#/' && (route === '' || route === '#/'))
+      || (target === '#/auth' && route === '#/panel');
+    link.classList.toggle('active', active);
+  });
   settingsPopover.hidden = true;
   settingsButton.setAttribute('aria-expanded', 'false');
 
@@ -753,12 +762,23 @@ function connectConsole() {
       const socketUrl = new URL(socket);
       if (socketUrl.protocol !== 'wss:' && socketUrl.protocol !== 'ws:') throw new Error('Pterodactyl returned an invalid console URL.');
       if (window.location.protocol === 'https:' && socketUrl.protocol !== 'wss:') throw new Error('The console requires a secure WebSocket URL (wss).');
-      consoleSocket = new WebSocket(socketUrl);
+      const ws = new WebSocket(socketUrl.toString());
+      consoleSocket = ws;
+      let authenticated = false;
+      let failureMessage = '';
+      const connectionTimer = setTimeout(() => {
+        if (consoleSocket !== ws || authenticated) return;
+        failureMessage = ws.readyState === WebSocket.OPEN
+          ? 'Console authentication timed out. Check the Pterodactyl API key permissions and Wings configuration.'
+          : 'Console connection timed out. Check that the Wings WebSocket address, TLS certificate, and port are reachable from your browser.';
+        setConsoleConnected(false, failureMessage);
+        ws.close();
+      }, 15000);
       setConsoleConnected(false, 'Connecting to the server console…');
-      consoleSocket.addEventListener('open', () => {
-        consoleSocket.send(JSON.stringify({ event: 'auth', args: [token] }));
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify({ event: 'auth', args: [token] }));
       });
-      consoleSocket.addEventListener('message', (message) => {
+      ws.addEventListener('message', (message) => {
         let event;
         try {
           event = JSON.parse(message.data);
@@ -768,21 +788,33 @@ function connectConsole() {
         }
         if (event.event === 'console output') appendConsoleLine(Array.isArray(event.args) ? event.args.join('\n') : '');
         else if (event.event === 'status') updateServerStatus(event.args?.[0] || 'unknown');
-        else if (event.event === 'auth success') setConsoleConnected(true, 'Console connected.');
+        else if (event.event === 'auth success') {
+          authenticated = true;
+          clearTimeout(connectionTimer);
+          ws.send(JSON.stringify({ event: 'send logs', args: [] }));
+          setConsoleConnected(true, 'Console connected.');
+        }
         else if (event.event === 'auth error') {
-          appendConsoleLine(`Authentication failed: ${event.args?.[0] || 'unknown error'}`);
-          disconnectConsole();
+          failureMessage = `Pterodactyl rejected console authentication: ${event.args?.[0] || 'unknown error'}`;
+          appendConsoleLine(failureMessage);
+          setConsoleConnected(false, failureMessage);
+          ws.close();
         } else if (event.event === 'token expiring') appendConsoleLine('Console access ticket is expiring; reconnect if the session closes.');
       });
-      consoleSocket.addEventListener('error', () => {
-        document.querySelector('#console-message').textContent = 'Could not connect to the Pterodactyl console.';
+      ws.addEventListener('error', () => {
+        failureMessage = 'Could not reach the Pterodactyl console. Check Wings WebSocket reachability, TLS, firewall/port settings, and console permissions.';
+        setConsoleConnected(false, failureMessage);
       });
-      consoleSocket.addEventListener('close', () => {
-        consoleSocket = null;
-        setConsoleConnected(false, 'Console disconnected.');
+      ws.addEventListener('close', (event) => {
+        clearTimeout(connectionTimer);
+        if (consoleSocket === ws) consoleSocket = null;
+        const messageText = failureMessage
+          || (event.code === 1000 ? 'Console disconnected.' : `Console connection closed (${event.code}). Check Wings connectivity and API key permissions.`);
+        setConsoleConnected(false, messageText);
       });
     })
     .catch((error) => {
+      if (requestId !== consoleRequestId) return;
       setConsoleConnected(false, error.message);
     });
 }
@@ -800,7 +832,6 @@ function disconnectConsole(updateMessage = true) {
 document.querySelectorAll('[data-power]').forEach((button) => {
   button.addEventListener('click', () => {
     const signal = button.dataset.power;
-    if (['stop', 'restart'].includes(signal) && !window.confirm(`${signal[0].toUpperCase()}${signal.slice(1)} this server?`)) return;
     runPanelAction('power', { signal }, refreshResources, document.querySelector('#power-message'));
   });
 });
