@@ -1,0 +1,51 @@
+import { hasValidSession, jsonResponse } from './auth.js';
+
+export async function fetchPterodactylJson(request, env, resource = '') {
+  if (!env.PANEL_USERNAME || !env.SESSION_SECRET || !env.PANEL_SESSIONS) {
+    return { response: jsonResponse({ error: 'Panel sign-in is not configured.' }, 503) };
+  }
+  try {
+    if (!await hasValidSession(request, env.PANEL_USERNAME, env)) {
+      return { response: jsonResponse({ error: 'Sign in to access the panel.' }, 401) };
+    }
+  } catch {
+    return { response: jsonResponse({ error: 'Panel session could not be verified.' }, 503) };
+  }
+  if (!env.PTERO_URL || !env.PTERO_API_KEY) {
+    return { response: jsonResponse({ error: 'Pterodactyl access is not configured.' }, 503) };
+  }
+
+  let endpoint;
+  try {
+    const panelUrl = new URL(env.PTERO_URL);
+    if (panelUrl.protocol !== 'https:' || panelUrl.username || panelUrl.password || panelUrl.search || panelUrl.hash) {
+      return { response: jsonResponse({ error: 'PTERO_URL must be an HTTPS panel URL without credentials or query parameters.' }, 503) };
+    }
+    const prefix = panelUrl.pathname.replace(/\/+$/, '');
+    endpoint = new URL(`${prefix}/api/client${resource ? `/${resource}` : ''}`, panelUrl.origin);
+  } catch {
+    return { response: jsonResponse({ error: 'PTERO_URL is invalid.' }, 503) };
+  }
+
+  try {
+    const response = await fetch(endpoint, {
+      headers: {
+        Accept: 'application/vnd.pterodactyl.v1+json',
+        Authorization: `Bearer ${env.PTERO_API_KEY}`,
+      },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      return { response: jsonResponse({ error: `Pterodactyl API request failed (${response.status}).` }, 502) };
+    }
+    return { data: await response.json() };
+  } catch (error) {
+    const message = error.name === 'TimeoutError' || error.name === 'AbortError'
+      ? 'Pterodactyl API request timed out.'
+      : error instanceof SyntaxError
+        ? 'Pterodactyl returned an invalid response.'
+        : error.message;
+    return { response: jsonResponse({ error: message }, 502) };
+  }
+}

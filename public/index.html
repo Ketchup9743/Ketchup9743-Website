@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111820">
+    <meta name="description" content="Ketchup9743 — developer portfolio and current work.">
+    <title>Ketchup9743 — Portfolio</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="wordmark" href="#/" aria-label="Ketchup9743 home">
+          <span class="wordmark-mark">K</span>
+          <span>Ketchup9743</span>
+        </a>
+        <nav class="navigation" aria-label="Main navigation">
+          <a class="nav-link active" href="#/">Home</a>
+          <button class="nav-link" id="settings-button" type="button" aria-expanded="false">Settings</button>
+          <a class="nav-link nav-panel" href="#/auth">Panel <span aria-hidden="true">↗</span></a>
+        </nav>
+        <div class="settings-popover" id="settings-popover" hidden>
+          <p class="popover-title">Accent color</p>
+          <div class="swatches" role="group" aria-label="Choose an accent color">
+            <button class="swatch swatch-lilac" data-accent="lilac" aria-label="Lilac accent" aria-pressed="true"></button>
+            <button class="swatch swatch-cyan" data-accent="cyan" aria-label="Cyan accent" aria-pressed="false"></button>
+          </div>
+          <p class="popover-hint">A little color, still deep slate.</p>
+        </div>
+      </header>
+
+      <main id="home-view">
+        <section class="intro">
+          <div class="intro-copy">
+            <p class="eyebrow"><span class="status-dot"></span> PORTFOLIO <span class="eyebrow-divider">/</span> 2026</p>
+            <h1>Hey, I’m <span class="name-highlight">Ketchup9743</span><span class="period">.</span></h1>
+            <p class="intro-description">A little corner of the internet for the things I build, the tools I use, and what I’m working on now.</p>
+            <a class="text-link" href="#work">See what I’m working on <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="orbit-card" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit-core">K<span>.</span></div>
+            <span class="orbit-label orbit-label-top">BUILD / LEARN</span>
+            <span class="orbit-label orbit-label-bottom">REPEAT ↗</span>
+            <span class="orbit-spark spark-one"></span>
+            <span class="orbit-spark spark-two"></span>
+          </div>
+        </section>
+
+        <section class="dashboard" aria-label="Portfolio overview">
+          <article class="card work-card" id="work">
+            <div class="card-heading">
+              <div>
+                <p class="section-index">01 <span>/ NOW</span></p>
+                <h2>Current work</h2>
+              </div>
+              <span class="live-pill"><span class="status-dot"></span> IN PROGRESS</span>
+            </div>
+            <div class="work-content">
+              <div class="work-icon" aria-hidden="true">✳</div>
+              <div>
+                <h3>Something good is brewing</h3>
+                <p>This space is ready for a project, experiment, or goal you’re focused on right now.</p>
+              </div>
+            </div>
+            <div class="work-footer"><span>STATUS</span><span>Currently building</span></div>
+          </article>
+
+          <article class="card stack-card">
+            <div class="card-heading">
+              <div>
+                <p class="section-index">02 <span>/ TOOLKIT</span></p>
+                <h2>Tech stack <span class="heading-note">+ level</span></h2>
+              </div>
+              <span class="tiny-icon" aria-hidden="true">⌘</span>
+            </div>
+            <div class="stack-list">
+              <div class="stack-row">
+                <span class="stack-badge badge-lilac">01</span>
+                <span class="stack-name">Add a technology</span>
+                <span class="stack-level">Your level</span>
+              </div>
+              <div class="stack-row">
+                <span class="stack-badge badge-mint">02</span>
+                <span class="stack-name">Add a technology</span>
+                <span class="stack-level">Your level</span>
+              </div>
+              <div class="stack-row">
+                <span class="stack-badge badge-peach">03</span>
+                <span class="stack-name">Add a technology</span>
+                <span class="stack-level">Your level</span>
+              </div>
+            </div>
+            <p class="card-footnote">Make it yours — swap in your tools and experience.</p>
+          </article>
+
+          <article class="card workflow-card">
+            <div class="card-heading">
+              <div>
+                <p class="section-index">03 <span>/ PROCESS</span></p>
+                <h2>Workflow stack</h2>
+              </div>
+              <span class="tiny-icon workflow-icon" aria-hidden="true">⤳</span>
+            </div>
+            <div class="workflow-tags">
+              <span class="workflow-tag tag-lilac"><span></span> Your tools</span>
+              <span class="workflow-tag tag-mint"><span></span> Your process</span>
+              <span class="workflow-tag tag-peach"><span></span> Your setup</span>
+            </div>
+            <div class="workflow-note">
+              <span class="note-mark">↳</span>
+              <p>From first idea to final detail — add the tools that make your workflow yours.</p>
+            </div>
+          </article>
+        </section>
+
+        <footer class="page-footer">
+          <span>DESIGNED TO KEEP EVOLVING</span>
+          <span class="footer-center"><span></span> MADE BY KETCHUP9743</span>
+          <a href="#/" class="back-top">BACK TO TOP ↑</a>
+        </footer>
+      </main>
+
+      <main id="auth-view" class="standalone-view" hidden>
+        <a class="back-link" href="#/">← Back to portfolio</a>
+        <section class="auth-card card">
+          <div class="auth-mark">K<span>.</span></div>
+          <p class="section-index">PRIVATE ACCESS <span>/ PANEL</span></p>
+          <h1>Welcome back.</h1>
+          <p class="auth-description">Sign in to continue to the server panel.</p>
+          <form id="login-form">
+            <label for="username">Username or email</label>
+            <input id="username" name="username" autocomplete="username" required>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button class="submit-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+          </form>
+          <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
+          <p class="security-note"><span aria-hidden="true">◇</span> Sign-in is sent to this site’s private server. Never put a Pterodactyl API key in this page.</p>
+        </section>
+      </main>
+
+      <main id="panel-view" class="standalone-view panel-workspace-view" hidden>
+        <div class="panel-utility">
+          <a class="back-link" href="#/">← Portfolio</a>
+          <p class="panel-brand"><span class="panel-brand-mark">K</span> KETCHUP9743 <span>/ PANEL</span></p>
+          <button class="logout-button" id="logout-button" type="button">Sign out <span aria-hidden="true">↗</span></button>
+        </div>
+        <p class="panel-action-message" id="panel-action-message" role="status" aria-live="polite" hidden></p>
+
+        <section class="card panel-card server-list-section" id="server-list-section">
+          <div class="card-heading">
+            <div>
+              <p class="section-index">PTERODACTYL <span>/ SERVERS</span></p>
+              <h2>Your servers</h2>
+            </div>
+            <span class="tiny-icon" aria-hidden="true">⌁</span>
+          </div>
+          <div class="panel-message" id="panel-message" role="status" aria-live="polite">Loading your servers…</div>
+          <div class="server-list" id="server-list"></div>
+        </section>
+
+        <section class="server-workspace" id="server-workspace" hidden>
+          <div class="server-toolbar">
+            <button class="server-back" id="servers-back" type="button">← All servers</button>
+            <div class="selected-server">
+              <span class="status-dot" id="selected-server-dot"></span>
+              <strong id="selected-server-name">Server</strong>
+              <span class="selected-server-status" id="selected-server-status">Unknown</span>
+            </div>
+          </div>
+          <nav class="server-tabs" aria-label="Server sections">
+            <button class="server-tab active" type="button" data-server-tab="dashboard" aria-current="page">Dashboard</button>
+            <button class="server-tab" type="button" data-server-tab="startup">Startup</button>
+            <button class="server-tab" type="button" data-server-tab="network">Network</button>
+          </nav>
+
+          <section class="server-tab-panel" id="tab-dashboard">
+            <div class="server-hero card">
+              <div>
+                <p class="section-index">SERVER <span>/ OVERVIEW</span></p>
+                <h1 id="dashboard-server-name">Server</h1>
+                <p class="server-hero-meta"><span class="status-dot"></span><span id="dashboard-server-status">Unknown</span><span class="hero-separator">•</span> Identifier: <span id="dashboard-server-id">—</span></p>
+              </div>
+              <span class="server-hero-mark" aria-hidden="true">⌁</span>
+            </div>
+            <div class="resource-grid">
+              <article class="resource-card card">
+                <span class="resource-icon" aria-hidden="true">▤</span>
+                <div><p>CPU limit</p><strong id="server-cpu-limit">—</strong></div>
+              </article>
+              <article class="resource-card card">
+                <span class="resource-icon" aria-hidden="true">▧</span>
+                <div><p>Memory limit</p><strong id="server-memory-limit">—</strong></div>
+              </article>
+              <article class="resource-card card">
+                <span class="resource-icon" aria-hidden="true">▥</span>
+                <div><p>Disk limit</p><strong id="server-disk-limit">—</strong></div>
+              </article>
+            </div>
+            <div class="dashboard-bottom">
+              <article class="card dashboard-note">
+                <p class="section-index">SERVER STATUS</p>
+                <h2 id="dashboard-status-heading">Status unavailable</h2>
+                <p>Live resource usage and power controls are not enabled in this read-only panel.</p>
+              </article>
+              <article class="card dashboard-note dashboard-next">
+                <p class="section-index">QUICK NAVIGATION</p>
+                <button class="quick-link" type="button" data-server-tab="startup">View startup settings <span>→</span></button>
+                <button class="quick-link" type="button" data-server-tab="network">View network allocations <span>→</span></button>
+              </article>
+            </div>
+          </section>
+
+          <section class="server-tab-panel" id="tab-startup" hidden>
+            <article class="card detail-card">
+              <div class="card-heading">
+                <div><p class="section-index">CONFIGURATION <span>/ STARTUP</span></p><h2>Startup settings</h2></div>
+                <span class="tiny-icon" aria-hidden="true">⌘</span>
+              </div>
+              <p class="detail-description">Startup command and variables provided by Pterodactyl for this server.</p>
+              <div class="panel-message" id="startup-message" role="status" aria-live="polite">Choose Startup to load this server’s settings.</div>
+              <div id="startup-content" hidden>
+                <p class="detail-label">STARTUP COMMAND</p>
+                <pre class="startup-command" id="startup-command"></pre>
+                <p class="detail-label">VARIABLES</p>
+                <div class="variable-list" id="startup-variables"></div>
+              </div>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-network" hidden>
+            <article class="card detail-card">
+              <div class="card-heading">
+                <div><p class="section-index">CONFIGURATION <span>/ NETWORK</span></p><h2>Network allocations</h2></div>
+                <span class="tiny-icon" aria-hidden="true">⌁</span>
+              </div>
+              <p class="detail-description">Addresses and ports assigned to this server.</p>
+              <div class="panel-message" id="network-message" role="status" aria-live="polite">Choose Network to load this server’s allocations.</div>
+              <div class="allocation-list" id="allocation-list"></div>
+            </article>
+          </section>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
