@@ -33,7 +33,7 @@ export async function fetchPterodactylJson(request, env, resource = '') {
         Accept: 'application/vnd.pterodactyl.v1+json',
         Authorization: `Bearer ${env.PTERO_API_KEY}`,
       },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) {
