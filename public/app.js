@@ -2,7 +2,6 @@ const root = document.documentElement;
 const settingsButton = document.querySelector('#settings-button');
 const settingsPopover = document.querySelector('#settings-popover');
 const homeView = document.querySelector('#home-view');
-const modsView = document.querySelector('#mods-view');
 const authView = document.querySelector('#auth-view');
 const panelView = document.querySelector('#panel-view');
 const loginForm = document.querySelector('#login-form');
@@ -26,8 +25,7 @@ function setRoute() {
     stopResourcePolling();
     disconnectConsole(false);
   }
-  homeView.hidden = ['#/auth', '#/panel', '#/mods'].includes(route);
-  modsView.hidden = route !== '#/mods';
+  homeView.hidden = route === '#/auth' || route === '#/panel';
   authView.hidden = route !== '#/auth';
   panelView.hidden = route !== '#/panel';
   document.querySelectorAll('.navigation a[data-route]').forEach((link) => {
@@ -68,6 +66,64 @@ if (savedAccent && document.querySelector(`[data-accent="${savedAccent}"]`)) {
   document.querySelectorAll('.swatch').forEach((item) => {
     if (item.dataset.accent !== savedAccent) item.setAttribute('aria-pressed', 'false');
   });
+}
+
+async function loadTechStack() {
+  const list = document.querySelector('#tech-stack-list');
+  const message = document.querySelector('#tech-stack-message');
+  try {
+    const response = await fetch('/tech.json', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!response.ok) throw new Error(`Couldn't load tech.json (${response.status}).`);
+    const data = await response.json();
+    if (!data || !Array.isArray(data.technologies)) {
+      throw new Error('tech.json must contain a technologies array.');
+    }
+    if (data.technologies.some((technology) => (
+      !technology || typeof technology.name !== 'string' || !technology.name.trim()
+      || typeof technology.level !== 'string' || !technology.level.trim()
+    ))) {
+      throw new Error('Each technology needs a non-empty name and level.');
+    }
+
+    list.replaceChildren();
+    if (data.technologies.length === 0) {
+      const emptyRow = document.createElement('div');
+      emptyRow.className = 'stack-row';
+      const name = document.createElement('span');
+      name.className = 'stack-name';
+      name.textContent = 'No technologies added yet';
+      const level = document.createElement('span');
+      level.className = 'stack-level';
+      level.textContent = 'Edit tech.json';
+      emptyRow.append(name, level);
+      list.append(emptyRow);
+      return;
+    }
+
+    const badges = ['badge-lilac', 'badge-mint', 'badge-peach'];
+    data.technologies.forEach((technology, index) => {
+      const row = document.createElement('div');
+      row.className = 'stack-row';
+      const badge = document.createElement('span');
+      badge.className = `stack-badge ${badges[index % badges.length]}`;
+      badge.textContent = String(index + 1).padStart(2, '0');
+      const name = document.createElement('span');
+      name.className = 'stack-name';
+      name.textContent = technology.name.trim();
+      const level = document.createElement('span');
+      level.className = 'stack-level';
+      level.textContent = technology.level.trim();
+      row.append(badge, name, level);
+      list.append(row);
+    });
+  } catch (error) {
+    list.replaceChildren();
+    message.textContent = error.message;
+    message.classList.add('is-error');
+  }
 }
 
 async function loadServers() {
@@ -973,6 +1029,7 @@ loginForm.addEventListener('submit', async (event) => {
       body: JSON.stringify({
         username: formData.get('username'),
         password: formData.get('password'),
+        rememberDevice: formData.get('rememberDevice') === 'on',
       }),
     });
     if (!response.ok) {
@@ -1005,4 +1062,5 @@ document.querySelector('#logout-button').addEventListener('click', async () => {
 });
 
 window.addEventListener('hashchange', setRoute);
+loadTechStack();
 setRoute();

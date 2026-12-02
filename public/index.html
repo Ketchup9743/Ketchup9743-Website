@@ -19,7 +19,6 @@
         <nav class="navigation" aria-label="Main navigation">
           <a class="nav-link active" href="#/" data-route="#/">Home</a>
           <button class="nav-link" id="settings-button" type="button" aria-expanded="false">Settings</button>
-          <a class="nav-link" href="#/mods" data-route="#/mods">Mods</a>
           <a class="nav-link nav-panel" href="#/auth" data-route="#/auth">Panel <span aria-hidden="true">↗</span></a>
         </nav>
         <div class="settings-popover" id="settings-popover" hidden>
@@ -78,24 +77,8 @@
               </div>
               <span class="tiny-icon" aria-hidden="true">⌘</span>
             </div>
-            <div class="stack-list">
-              <div class="stack-row">
-                <span class="stack-badge badge-lilac">01</span>
-                <span class="stack-name">Add a technology</span>
-                <span class="stack-level">Your level</span>
-              </div>
-              <div class="stack-row">
-                <span class="stack-badge badge-mint">02</span>
-                <span class="stack-name">Add a technology</span>
-                <span class="stack-level">Your level</span>
-              </div>
-              <div class="stack-row">
-                <span class="stack-badge badge-peach">03</span>
-                <span class="stack-name">Add a technology</span>
-                <span class="stack-level">Your level</span>
-              </div>
-            </div>
-            <p class="card-footnote">Make it yours — swap in your tools and experience.</p>
+            <div class="stack-list" id="tech-stack-list" aria-live="polite"></div>
+            <p class="card-footnote" id="tech-stack-message">Edit public/tech.json to list your technologies and levels.</p>
           </article>
 
           <article class="card workflow-card">
@@ -125,16 +108,6 @@
         </footer>
       </main>
 
-      <main id="mods-view" class="standalone-view mods-view" hidden>
-        <a class="back-link" href="#/">← Back to portfolio</a>
-        <section class="card mods-card">
-          <p class="section-index">CUSTOM <span>/ MODS</span></p>
-          <h1>Mods</h1>
-          <p class="mods-description">Custom commands will go here. Tell me the command names and what each one should do, and I can add them.</p>
-          <p class="mods-empty">No custom commands are configured yet.</p>
-        </section>
-      </main>
-
       <main id="auth-view" class="standalone-view" hidden>
         <a class="back-link" href="#/">← Back to portfolio</a>
         <section class="auth-card card">
@@ -147,6 +120,7 @@
             <input id="username" name="username" autocomplete="username" required>
             <label for="password">Password</label>
             <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <label class="remember-option"><input name="rememberDevice" type="checkbox"> <span>Remember this browser for 30 days</span></label>
             <button class="submit-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
           </form>
           <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
@@ -191,6 +165,7 @@
             <button class="server-tab" type="button" data-server-tab="schedules">Schedules</button>
             <button class="server-tab" type="button" data-server-tab="users">Users</button>
             <button class="server-tab" type="button" data-server-tab="backups">Backups</button>
+            <button class="server-tab" type="button" data-server-tab="mods">Mods</button>
             <button class="server-tab" type="button" data-server-tab="startup">Startup</button>
             <button class="server-tab" type="button" data-server-tab="network">Network</button>
             <button class="server-tab" type="button" data-server-tab="settings">Settings</button>
@@ -230,12 +205,6 @@
                   <button type="button" class="power-button" data-power="restart">Restart</button>
                   <button type="button" class="power-button power-stop" data-power="stop">Stop</button>
                 </div>
-              </article>
-              <article class="card dashboard-note dashboard-next">
-                <p class="section-index">QUICK NAVIGATION</p>
-                <button class="quick-link" type="button" data-server-tab="console">Open console <span>→</span></button>
-                <button class="quick-link" type="button" data-server-tab="files">Browse server files <span>→</span></button>
-                <button class="quick-link" type="button" data-server-tab="startup">View startup settings <span>→</span></button>
               </article>
             </div>
             <p class="panel-message" id="power-message" role="status" aria-live="polite" hidden></p>
@@ -323,6 +292,14 @@
               <form class="inline-create-form" id="backup-create-form"><label for="backup-name">Backup name (optional)</label><input id="backup-name" maxlength="64"><button class="action-button" type="submit">Create backup</button></form>
               <div class="panel-message" id="backups-message" role="status" aria-live="polite">Choose Backups to load stored backups.</div>
               <div class="data-list" id="backup-list"></div>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-mods" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ MODS</span></p><h2>Custom commands</h2></div><span class="tiny-icon" aria-hidden="true">⌘</span></div>
+              <p class="detail-description">This is where your custom server commands will go. Tell me each command’s name and exactly what it should do, and I’ll add it here.</p>
+              <p class="mods-empty">No custom commands are configured yet.</p>
             </article>
           </section>
 
