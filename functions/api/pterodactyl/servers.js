@@ -9,6 +9,7 @@ export async function onRequestGet({ request, env }) {
   const data = result.data.data.map(({ attributes }) => ({
     attributes: {
       name: attributes?.name,
+      description: attributes?.description,
       identifier: attributes?.identifier,
       status: attributes?.status || attributes?.current_state || 'unknown',
       limits: {

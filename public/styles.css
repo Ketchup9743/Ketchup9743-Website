@@ -360,7 +360,7 @@ h1, h2, h3, p { margin-top: 0; }
 .selected-server strong { font-family: var(--display); font-size: 12px; font-weight: 500; }
 .selected-server-status { color: var(--muted); font-family: var(--mono); font-size: 8px; text-transform: uppercase; }
 .selected-server-status.is-running { color: var(--mint); }
-.server-tabs { display: flex; gap: 5px; margin: 9px 0 17px; padding: 0 0 10px; border-bottom: 1px solid var(--border); animation: ambient-rule 18s ease-in-out infinite alternate; }
+.server-tabs { display: flex; gap: 5px; overflow-x: auto; margin: 9px 0 17px; padding: 0 0 10px; border-bottom: 1px solid var(--border); animation: ambient-rule 18s ease-in-out infinite alternate; scrollbar-width: thin; }
 .server-tab { position: relative; padding: 9px 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; font-size: 10px; transition: color .2s, background .2s; }
 .server-tab:hover { color: var(--text); }
 .server-tab.active { border-color: rgba(203, 185, 244, .16); background-color: rgba(203, 185, 244, .07); color: var(--accent); animation: pastel-fill 18s ease-in-out infinite alternate; }
@@ -379,6 +379,89 @@ h1, h2, h3, p { margin-top: 0; }
 .resource-card:nth-child(3) .resource-icon { animation-delay: -12s; }
 .resource-card p { margin: 0 0 5px; color: var(--muted); font-size: 9px; }
 .resource-card strong { color: var(--text); font-family: var(--display); font-size: 12px; font-weight: 500; }
+.resource-details { min-width: 0; flex: 1; }
+.resource-details strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resource-divider { color: var(--subtle); }
+.resource-meter { height: 4px; overflow: hidden; margin-top: 9px; border-radius: 9px; background: rgba(255, 255, 255, .08); }
+.resource-meter span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); box-shadow: 0 0 9px var(--accent); transition: width .4s ease, background .5s; animation: pastel-dot 18s ease-in-out infinite alternate; }
+.resource-updated { color: var(--subtle); font-family: var(--mono); font-size: 8px; }
+.dashboard-note > p strong { color: var(--text); font-weight: 500; }
+.power-controls { display: flex; gap: 7px; margin-top: 14px; }
+.power-button, .action-button, .secondary-button, .danger-button {
+  min-height: 31px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .025);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 9px;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.power-button:hover, .secondary-button:hover { border-color: var(--accent); color: var(--accent); }
+.power-start, .action-button { border-color: rgba(203, 185, 244, .25); background: rgba(203, 185, 244, .1); animation: pastel-fill 18s ease-in-out infinite alternate; }
+.action-button:hover { background: rgba(166, 223, 240, .14); }
+.power-stop, .danger-button { color: #e6aaa9; }
+.danger-button { border-color: rgba(230, 170, 169, .15); background: rgba(230, 120, 120, .035); }
+.danger-button:hover { border-color: rgba(230, 140, 140, .45); background: rgba(230, 120, 120, .1); }
+.power-button:disabled, .action-button:disabled, .secondary-button:disabled, .danger-button:disabled { cursor: not-allowed; opacity: .45; }
+.panel-message.is-error { border-color: rgba(230, 140, 140, .25); color: #e6aaa9; }
+.console-connection { color: var(--muted); font-family: var(--mono); font-size: 8px; }
+.console-connection.is-running { color: var(--mint); }
+.console-output { min-height: 300px; max-height: 55vh; overflow: auto; margin: 12px 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: #08090b; color: #d7dce4; font-family: var(--mono); font-size: 10px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.console-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.console-form label { color: var(--muted); font-size: 9px; }
+.console-form input, .file-toolbar input, .inline-create-form input, .schedule-create-form input, .settings-form input {
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  outline: 0;
+  background: rgba(0, 0, 0, .28);
+  color: var(--text);
+  font-size: 10px;
+}
+.console-form input { flex: 1; }
+.console-form input:focus, .file-toolbar input:focus, .inline-create-form input:focus, .schedule-create-form input:focus, .settings-form input:focus { border-color: var(--accent); }
+.file-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 16px 0 13px; }
+.file-toolbar input { flex: 1 1 180px; font-family: var(--mono); }
+.file-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.file-open { min-width: 0; flex: 1; overflow: hidden; border: 0; background: transparent; color: var(--text); cursor: pointer; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+.file-open:hover { color: var(--accent); }
+.file-meta { min-width: 55px; color: var(--muted); font-family: var(--mono); font-size: 8px; text-align: right; }
+.file-editor { margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--border); }
+.file-editor .card-heading { align-items: center; }
+.editor-actions { display: flex; gap: 7px; }
+.file-editor textarea { width: 100%; min-height: 300px; margin-top: 12px; padding: 12px; resize: vertical; border: 1px solid var(--border); border-radius: 8px; outline: 0; background: #08090b; color: var(--text); font-family: var(--mono); font-size: 10px; line-height: 1.6; tab-size: 2; }
+.file-editor textarea:focus { border-color: var(--accent); }
+.inline-create-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 17px 0 10px; }
+.inline-create-form label, .settings-form label { color: var(--muted); font-size: 9px; }
+.inline-create-form input { flex: 1 1 160px; }
+.schedule-create-form { display: grid; grid-template-columns: auto minmax(100px, 1fr) auto minmax(100px, .7fr) auto minmax(100px, .5fr) auto; align-items: center; gap: 8px; margin: 17px 0 12px; }
+.schedule-create-form label { color: var(--muted); font-size: 9px; }
+.schedule-create-form input { width: 100%; }
+.permission-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 13px 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.permission-options legend { padding: 0 6px; color: var(--muted); font-size: 9px; }
+.permission-options label { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font-size: 9px; }
+.permission-options input { accent-color: var(--accent); }
+.data-list, .activity-list { display: grid; gap: 8px; margin-top: 12px; }
+.data-row { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; animation: ambient-panel 18s ease-in-out infinite alternate; }
+.data-row > div:first-child { min-width: 0; flex: 1; }
+.schedule-task-list { flex: 1 0 100%; }
+.schedule-task { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 8px; }
+.schedule-task span { min-width: 0; overflow-wrap: anywhere; }
+.data-title { margin: 0 0 5px; color: var(--text); font-size: 10px; font-weight: 600; overflow-wrap: anywhere; }
+.data-detail { margin: 0; color: var(--muted); font-family: var(--mono); font-size: 8px; overflow-wrap: anywhere; }
+.settings-form { display: grid; grid-template-columns: 1fr; gap: 8px; max-width: 430px; margin: 20px 0; }
+.settings-form input { width: 100%; }
+.danger-zone { margin-top: 30px; padding-top: 18px; border-top: 1px solid rgba(230, 140, 140, .18); }
+.danger-zone > p:nth-child(2) { color: var(--muted); font-size: 10px; line-height: 1.6; }
+.activity-row { padding: 11px 0; border-bottom: 1px solid var(--border); }
+.variable-input { width: min(45%, 280px); height: 32px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; outline: 0; background: rgba(0, 0, 0, .26); color: var(--text); font-family: var(--mono); font-size: 9px; }
+.variable-input:focus { border-color: var(--accent); }
+.allocation-row { flex-wrap: wrap; }
+.allocation-row .secondary-button, .allocation-row .danger-button { flex: 0 0 auto; }
 .dashboard-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
 .dashboard-note { min-height: 128px; padding: 18px; }
 .dashboard-note h2 { margin: 0 0 8px; font-family: var(--display); font-size: 14px; font-weight: 500; }
@@ -430,6 +513,10 @@ h1, h2, h3, p { margin-top: 0; }
   .resource-card { padding: 12px; }
   .dashboard-bottom { grid-template-columns: 1fr; }
   .detail-card { padding: 17px; }
+  .schedule-create-form { grid-template-columns: 1fr 1fr; }
+  .schedule-create-form label { align-self: end; }
+  .console-output { min-height: 230px; }
+  .resource-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 380px) {
@@ -457,4 +544,73 @@ h1, h2, h3, p { margin-top: 0; }
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+.panel-workspace-view {
+  width: min(1400px, calc(100% - 48px));
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.panel-workspace-view .section-index { font-size: 10px; }
+.panel-workspace-view .back-link,
+.panel-workspace-view .server-back,
+.panel-workspace-view .logout-button { font-size: 13px; }
+.panel-workspace-view .panel-brand { font-size: 12px; }
+.panel-workspace-view .panel-brand-mark { font-size: 15px; }
+.panel-workspace-view .panel-action-message { font-size: 14px; }
+.panel-workspace-view .card h2 { font-size: 20px; }
+.panel-workspace-view .panel-message { font-size: 14px; }
+.panel-workspace-view .server-name { font-size: 14px; }
+.panel-workspace-view .server-meta { font-size: 12px; }
+.panel-workspace-view .server-state { font-size: 11px; }
+.panel-workspace-view .selected-server strong { font-size: 16px; }
+.panel-workspace-view .selected-server-status { font-size: 12px; }
+.panel-workspace-view .server-tab { font-size: 13px; }
+.panel-workspace-view .server-hero h1 { font-size: clamp(28px, 4vw, 36px); }
+.panel-workspace-view .server-hero-meta { font-size: 13px; }
+.panel-workspace-view .resource-card p { font-size: 12px; }
+.panel-workspace-view .resource-card strong { font-size: 16px; }
+.panel-workspace-view .resource-updated { font-size: 11px; }
+.panel-workspace-view .dashboard-note h2 { font-size: 18px; }
+.panel-workspace-view .dashboard-note > p:last-child,
+.panel-workspace-view .quick-link { font-size: 13px; }
+.panel-workspace-view .power-button,
+.panel-workspace-view .action-button,
+.panel-workspace-view .secondary-button,
+.panel-workspace-view .danger-button { min-height: 36px; padding: 8px 12px; font-size: 13px; }
+.panel-workspace-view .console-connection,
+.panel-workspace-view .console-form label { font-size: 12px; }
+.panel-workspace-view .console-output,
+.panel-workspace-view .startup-command { font-size: 12px; }
+.panel-workspace-view .console-form input,
+.panel-workspace-view .file-toolbar input,
+.panel-workspace-view .inline-create-form input,
+.panel-workspace-view .schedule-create-form input,
+.panel-workspace-view .settings-form input { height: 40px; font-size: 13px; }
+.panel-workspace-view .file-open { font-size: 13px; }
+.panel-workspace-view .file-meta { font-size: 11px; }
+.panel-workspace-view .detail-description { font-size: 13px; }
+.panel-workspace-view .detail-label { font-size: 10px; }
+.panel-workspace-view .inline-create-form label,
+.panel-workspace-view .settings-form label,
+.panel-workspace-view .schedule-create-form label { font-size: 12px; }
+.panel-workspace-view .permission-options legend,
+.panel-workspace-view .permission-options label { font-size: 12px; }
+.panel-workspace-view .data-title { font-size: 14px; }
+.panel-workspace-view .data-detail,
+.panel-workspace-view .schedule-task { font-size: 11px; }
+.panel-workspace-view .danger-zone > p:nth-child(2),
+.panel-workspace-view .variable-description,
+.panel-workspace-view .allocation-host,
+.panel-workspace-view .empty-detail { font-size: 13px; }
+.panel-workspace-view .variable-input { height: 38px; font-size: 12px; }
+.panel-workspace-view .variable-name,
+.panel-workspace-view .allocation-address { font-size: 13px; }
+.panel-workspace-view .variable-state,
+.panel-workspace-view .allocation-primary { font-size: 11px; }
+
+@media (max-width: 680px) {
+  .panel-workspace-view { width: calc(100% - 24px); }
 }

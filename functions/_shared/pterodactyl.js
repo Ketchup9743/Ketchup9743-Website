@@ -1,6 +1,6 @@
 import { hasValidSession, jsonResponse } from './auth.js';
 
-export async function fetchPterodactylJson(request, env, resource = '') {
+export async function fetchPterodactylJson(request, env, resource = '', options = {}) {
   if (!env.PANEL_USERNAME || !env.SESSION_SECRET || !env.PANEL_SESSIONS) {
     return { response: jsonResponse({ error: 'Panel sign-in is not configured.' }, 503) };
   }
@@ -28,17 +28,35 @@ export async function fetchPterodactylJson(request, env, resource = '') {
   }
 
   try {
+    const {
+      method = 'GET',
+      query = {},
+      body,
+      contentType = 'application/json',
+    } = options;
+    for (const [key, value] of Object.entries(query)) {
+      if (typeof value === 'string') endpoint.searchParams.set(key, value);
+    }
+
+    const headers = {
+      Accept: 'application/vnd.pterodactyl.v1+json',
+      Authorization: `Bearer ${env.PTERO_API_KEY}`,
+    };
+    if (body !== undefined) headers['Content-Type'] = contentType;
+
     const response = await fetch(endpoint, {
-      headers: {
-        Accept: 'application/vnd.pterodactyl.v1+json',
-        Authorization: `Bearer ${env.PTERO_API_KEY}`,
-      },
+      method,
+      headers,
+      body,
       redirect: 'manual',
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) {
       return { response: jsonResponse({ error: `Pterodactyl API request failed (${response.status}).` }, 502) };
     }
+    if (response.status === 204) return { data: null };
+    const responseType = (response.headers.get('Content-Type') || '').toLowerCase();
+    if (!responseType.includes('json')) return { data: await response.text() };
     return { data: await response.json() };
   } catch (error) {
     const message = error.name === 'TimeoutError' || error.name === 'AbortError'

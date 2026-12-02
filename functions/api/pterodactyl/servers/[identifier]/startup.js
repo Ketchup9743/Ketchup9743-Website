@@ -17,6 +17,8 @@ export async function onRequestGet({ request, env, params }) {
     name: typeof variable.name === 'string' ? variable.name : '',
     description: typeof variable.description === 'string' ? variable.description : '',
     environmentVariable: typeof variable.env_variable === 'string' ? variable.env_variable : '',
+    value: typeof variable.server_value === 'string' ? variable.server_value : '',
+    editable: Boolean(variable.is_editable),
     configured: typeof variable.server_value === 'string' && variable.server_value.length > 0,
   })) : [];
 

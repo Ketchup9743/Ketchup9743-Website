@@ -174,8 +174,16 @@
           </div>
           <nav class="server-tabs" aria-label="Server sections">
             <button class="server-tab active" type="button" data-server-tab="dashboard" aria-current="page">Dashboard</button>
+            <button class="server-tab" type="button" data-server-tab="console">Console</button>
+            <button class="server-tab" type="button" data-server-tab="files">Files</button>
+            <button class="server-tab" type="button" data-server-tab="databases">Databases</button>
+            <button class="server-tab" type="button" data-server-tab="schedules">Schedules</button>
+            <button class="server-tab" type="button" data-server-tab="users">Users</button>
+            <button class="server-tab" type="button" data-server-tab="backups">Backups</button>
             <button class="server-tab" type="button" data-server-tab="startup">Startup</button>
             <button class="server-tab" type="button" data-server-tab="network">Network</button>
+            <button class="server-tab" type="button" data-server-tab="settings">Settings</button>
+            <button class="server-tab" type="button" data-server-tab="activity">Activity</button>
           </nav>
 
           <section class="server-tab-panel" id="tab-dashboard">
@@ -190,29 +198,121 @@
             <div class="resource-grid">
               <article class="resource-card card">
                 <span class="resource-icon" aria-hidden="true">▤</span>
-                <div><p>CPU limit</p><strong id="server-cpu-limit">—</strong></div>
+                <div class="resource-details"><p>CPU</p><strong><span id="server-cpu-used">—</span> <span class="resource-divider">/</span> <span id="server-cpu-limit">—</span></strong><div class="resource-meter" role="progressbar" aria-label="CPU usage" aria-valuemin="0" aria-valuemax="100"><span id="server-cpu-meter"></span></div></div>
               </article>
               <article class="resource-card card">
                 <span class="resource-icon" aria-hidden="true">▧</span>
-                <div><p>Memory limit</p><strong id="server-memory-limit">—</strong></div>
+                <div class="resource-details"><p>Memory</p><strong><span id="server-memory-used">—</span> <span class="resource-divider">/</span> <span id="server-memory-limit">—</span></strong><div class="resource-meter" role="progressbar" aria-label="Memory usage" aria-valuemin="0" aria-valuemax="100"><span id="server-memory-meter"></span></div></div>
               </article>
               <article class="resource-card card">
                 <span class="resource-icon" aria-hidden="true">▥</span>
-                <div><p>Disk limit</p><strong id="server-disk-limit">—</strong></div>
+                <div class="resource-details"><p>Storage</p><strong><span id="server-disk-used">—</span> <span class="resource-divider">/</span> <span id="server-disk-limit">—</span></strong><div class="resource-meter" role="progressbar" aria-label="Storage usage" aria-valuemin="0" aria-valuemax="100"><span id="server-disk-meter"></span></div></div>
               </article>
             </div>
             <div class="dashboard-bottom">
               <article class="card dashboard-note">
-                <p class="section-index">SERVER STATUS</p>
+                <div class="card-heading"><p class="section-index">LIVE STATUS</p><span id="resource-updated" class="resource-updated">Waiting for stats…</span></div>
                 <h2 id="dashboard-status-heading">Status unavailable</h2>
-                <p>Live resource usage and power controls are not enabled in this read-only panel.</p>
+                <p>Uptime: <strong id="server-uptime">—</strong> <span class="hero-separator">·</span> Network RX: <strong id="network-rx">—</strong> <span class="hero-separator">·</span> TX: <strong id="network-tx">—</strong></p>
+                <div class="power-controls" role="group" aria-label="Server power controls">
+                  <button type="button" class="power-button power-start" data-power="start">Start</button>
+                  <button type="button" class="power-button" data-power="restart">Restart</button>
+                  <button type="button" class="power-button power-stop" data-power="stop">Stop</button>
+                </div>
               </article>
               <article class="card dashboard-note dashboard-next">
                 <p class="section-index">QUICK NAVIGATION</p>
+                <button class="quick-link" type="button" data-server-tab="console">Open console <span>→</span></button>
+                <button class="quick-link" type="button" data-server-tab="files">Browse server files <span>→</span></button>
                 <button class="quick-link" type="button" data-server-tab="startup">View startup settings <span>→</span></button>
-                <button class="quick-link" type="button" data-server-tab="network">View network allocations <span>→</span></button>
               </article>
             </div>
+            <p class="panel-message" id="power-message" role="status" aria-live="polite" hidden></p>
+          </section>
+
+          <section class="server-tab-panel" id="tab-console" hidden>
+            <article class="card detail-card console-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ CONSOLE</span></p><h2>Live console</h2></div><span class="console-connection" id="console-connection">Disconnected</span></div>
+              <p class="panel-message" id="console-message" role="status" aria-live="polite">Console connects directly to Pterodactyl using a short-lived access ticket.</p>
+              <pre class="console-output" id="console-output" aria-live="polite"></pre>
+              <form class="console-form" id="console-form">
+                <label for="console-command">Command</label>
+                <input id="console-command" autocomplete="off" placeholder="Enter a server command" disabled>
+                <button class="action-button" type="submit" disabled>Send</button>
+                <button class="secondary-button" id="console-connect" type="button">Connect</button>
+                <button class="secondary-button" id="console-disconnect" type="button" disabled>Disconnect</button>
+              </form>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-files" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ FILES</span></p><h2>File manager</h2></div><span class="tiny-icon" aria-hidden="true">⌁</span></div>
+              <p class="detail-description">Browse and edit text files on your server.</p>
+              <div class="file-toolbar">
+                <button class="secondary-button" id="files-up" type="button">Up</button>
+                <input id="file-directory" aria-label="Current directory" value="/" spellcheck="false">
+                <button class="secondary-button" id="files-refresh" type="button">Refresh</button>
+                <button class="action-button" id="file-new" type="button">New file</button>
+                <button class="secondary-button" id="folder-new" type="button">New folder</button>
+              </div>
+              <div class="panel-message" id="files-message" role="status" aria-live="polite">Choose Files to load the server directory.</div>
+              <div class="file-list" id="file-list"></div>
+              <section class="file-editor" id="file-editor" hidden>
+                <div class="card-heading"><p class="detail-label" id="file-editor-path"></p><div class="editor-actions"><button class="action-button" id="file-save" type="button">Save file</button><button class="secondary-button" id="file-close" type="button">Close</button></div></div>
+                <textarea id="file-editor-content" spellcheck="false" aria-label="File contents"></textarea>
+              </section>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-databases" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ DATABASES</span></p><h2>Databases</h2></div><span class="tiny-icon" aria-hidden="true">▤</span></div>
+              <form class="inline-create-form" id="database-create-form"><label for="database-name">New database name</label><input id="database-name" required maxlength="48"><button class="action-button" type="submit">Create database</button></form>
+              <div class="panel-message" id="databases-message" role="status" aria-live="polite">Choose Databases to load database information.</div>
+              <div class="data-list" id="database-list"></div>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-schedules" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ SCHEDULES</span></p><h2>Scheduled tasks</h2></div><span class="tiny-icon" aria-hidden="true">◷</span></div>
+              <form class="schedule-create-form" id="schedule-create-form">
+                <label for="schedule-name">Name</label><input id="schedule-name" required maxlength="191">
+                <label for="schedule-cron">Cron: minute hour day month weekday</label><input id="schedule-cron" value="0 0 * * *" required>
+                <label for="schedule-timezone">Timezone</label><input id="schedule-timezone" value="UTC" required>
+                <button class="action-button" type="submit">Create schedule</button>
+              </form>
+              <div class="panel-message" id="schedules-message" role="status" aria-live="polite">Choose Schedules to load scheduled tasks.</div>
+              <div class="data-list" id="schedule-list"></div>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-users" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ USERS</span></p><h2>Subusers</h2></div><span class="tiny-icon" aria-hidden="true">♙</span></div>
+              <form class="inline-create-form" id="user-create-form"><label for="subuser-email">Invite by email</label><input id="subuser-email" type="email" required><button class="action-button" type="submit">Invite user</button></form>
+              <fieldset class="permission-options">
+                <legend>Grant these permissions</legend>
+                <label><input type="checkbox" value="control.console" checked> Console</label>
+                <label><input type="checkbox" value="file.read" checked> Read files</label>
+                <label><input type="checkbox" value="file.update"> Edit files</label>
+                <label><input type="checkbox" value="backup.read"> View backups</label>
+                <label><input type="checkbox" value="backup.create"> Create backups</label>
+              </fieldset>
+              <p class="detail-description">Invited users receive the server access supported by the Client API and your panel permissions.</p>
+              <div class="panel-message" id="users-message" role="status" aria-live="polite">Choose Users to load subusers.</div>
+              <div class="data-list" id="user-list"></div>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-backups" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ BACKUPS</span></p><h2>Backups</h2></div><span class="tiny-icon" aria-hidden="true">▣</span></div>
+              <form class="inline-create-form" id="backup-create-form"><label for="backup-name">Backup name (optional)</label><input id="backup-name" maxlength="64"><button class="action-button" type="submit">Create backup</button></form>
+              <div class="panel-message" id="backups-message" role="status" aria-live="polite">Choose Backups to load stored backups.</div>
+              <div class="data-list" id="backup-list"></div>
+            </article>
           </section>
 
           <section class="server-tab-panel" id="tab-startup" hidden>
@@ -228,6 +328,7 @@
                 <pre class="startup-command" id="startup-command"></pre>
                 <p class="detail-label">VARIABLES</p>
                 <div class="variable-list" id="startup-variables"></div>
+                <button class="action-button" id="startup-save" type="button">Save startup variables</button>
               </div>
             </article>
           </section>
@@ -241,6 +342,24 @@
               <p class="detail-description">Addresses and ports assigned to this server.</p>
               <div class="panel-message" id="network-message" role="status" aria-live="polite">Choose Network to load this server’s allocations.</div>
               <div class="allocation-list" id="allocation-list"></div>
+              <button class="action-button" id="allocation-add" type="button">Assign allocation</button>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-settings" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ SETTINGS</span></p><h2>Server settings</h2></div><span class="tiny-icon" aria-hidden="true">⚙</span></div>
+              <form class="settings-form" id="server-rename-form"><label for="rename-server">Server name</label><input id="rename-server" required maxlength="191"><label for="server-description">Description</label><input id="server-description" maxlength="191"><button class="action-button" type="submit">Save settings</button></form>
+              <div class="danger-zone"><p class="section-index">DANGER ZONE</p><p>Reinstalling can replace server files and may be irreversible.</p><button class="danger-button" id="server-reinstall" type="button">Reinstall server</button></div>
+              <div class="panel-message" id="settings-message" role="status" aria-live="polite" hidden></div>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-activity" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ ACTIVITY</span></p><h2>Activity log</h2></div><span class="tiny-icon" aria-hidden="true">↻</span></div>
+              <div class="panel-message" id="activity-message" role="status" aria-live="polite">Choose Activity to load recent server events.</div>
+              <div class="activity-list" id="activity-list"></div>
             </article>
           </section>
         </section>

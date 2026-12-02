@@ -14,6 +14,7 @@ export async function onRequestGet({ request, env, params }) {
   }
 
   const allocations = result.data.data.map(({ attributes }) => ({
+    id: attributes?.id ?? attributes?.uuid,
     ip: typeof attributes?.ip === 'string' ? attributes.ip : '',
     alias: typeof attributes?.ip_alias === 'string' ? attributes.ip_alias : '',
     port: Number.isInteger(attributes?.port) ? attributes.port : null,
