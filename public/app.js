@@ -529,6 +529,9 @@ function resetPowerTerminal() {
 }
 
 function openServer(server) {
+  fileOpenRequest += 1;
+  openFilePath = null;
+  window.clearIDEFile?.();
   selectedServer = server;
   stopResourcePolling();
   resetResourceHistory();
@@ -571,7 +574,10 @@ function selectServerTab(tab) {
   }
   if (tab !== 'console') disconnectConsole(false);
   if (tab === 'console') appendConsoleLine('Select Connect to open the server console.');
-  if (tab === 'files') loadFiles(currentDirectory);
+  if (tab === 'ide') {
+    loadFiles(currentDirectory);
+    window.refreshIDEHighlight?.();
+  }
   if (tab === 'databases') loadDatabases();
   if (tab === 'schedules') loadSchedules();
   if (tab === 'users') loadUsers();
@@ -783,7 +789,6 @@ function loadFiles(directory = currentDirectory) {
   const list = document.querySelector('#file-list');
   showPanelMessage(message, 'Loading directory…');
   list.replaceChildren();
-  document.querySelector('#file-editor').hidden = true;
   apiGet(`/api/pterodactyl/servers/${encodeURIComponent(selectedServer.identifier)}/data/files-list?directory=${encodeURIComponent(currentDirectory)}`)
     .then((result) => {
       const entries = Array.isArray(result.data) ? result.data : [];
@@ -839,7 +844,6 @@ function parentPath(path) {
 async function openFile(path) {
   const requestId = ++fileOpenRequest;
   const message = document.querySelector('#files-message');
-  const editor = document.querySelector('#file-editor');
   showPanelMessage(message, `Loading ${path}…`);
   try {
     const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(selectedServer.identifier)}/data/files-contents?file=${encodeURIComponent(path)}`);
@@ -847,8 +851,7 @@ async function openFile(path) {
     const content = typeof result === 'string' ? result : result.content;
     if (typeof content !== 'string') throw new Error('Pterodactyl returned invalid file contents.');
     openFilePath = path;
-    document.querySelector('#file-editor-path').textContent = path;
-    document.querySelector('#file-editor-content').value = content;
+    window.setIDEFile(path, content, getFileLanguage(path));
     let syntaxWarning = '';
     try {
       await loadPrismLanguage(getFileLanguage(path));
@@ -856,11 +859,11 @@ async function openFile(path) {
       syntaxWarning = error.message;
     }
     if (requestId !== fileOpenRequest) return;
-    updateFileHighlight();
-    editor.hidden = false;
+    window.refreshIDEHighlight?.();
+    document.querySelector('#file-save').disabled = false;
     if (syntaxWarning) showPanelMessage(message, `${syntaxWarning} The file is still editable as plain text.`);
     else message.hidden = true;
-    document.querySelector('#file-editor-content').focus();
+    document.querySelector('#ide-code').focus();
   } catch (error) {
     if (requestId !== fileOpenRequest) return;
     showPanelMessage(message, error.message, true);
@@ -928,34 +931,23 @@ async function loadPrismLanguage(language) {
   }
   await prismLanguagePromises.get(language);
 }
-
-function updateFileHighlight() {
-  const editor = document.querySelector('#file-editor-content');
-  const code = document.querySelector('#file-editor-highlight');
-  const container = document.querySelector('#code-editor');
-  const language = getFileLanguage(openFilePath || '');
-  const grammar = window.Prism?.languages?.[language];
-  if (grammar && editor.value.length <= 1_000_000) {
-    container.classList.remove('is-plain');
-    code.className = `language-${language}`;
-    code.innerHTML = window.Prism.highlight(editor.value, grammar, language);
-  } else {
-    container.classList.add('is-plain');
-    code.removeAttribute('class');
-    code.textContent = '';
-  }
-}
+window.loadPrismLanguage = loadPrismLanguage;
 
 async function saveFile() {
   if (!openFilePath) return;
-  const content = document.querySelector('#file-editor-content').value;
+  const content = window.getIDECode();
   await runPanelAction('file-write', { file: openFilePath, content }, () => loadFiles(currentDirectory), document.querySelector('#files-message'));
 }
+window.saveIDEFile = saveFile;
 
 async function createFile() {
   const name = window.prompt('New file name');
   if (!name || name.includes('/') || name.includes('\0')) return;
-  await runPanelAction('file-write', { file: joinPath(currentDirectory, name), content: '' }, () => loadFiles(currentDirectory), document.querySelector('#files-message'));
+  const path = joinPath(currentDirectory, name);
+  await runPanelAction('file-write', { file: path, content: '' }, () => {
+    loadFiles(currentDirectory);
+    void openFile(path);
+  }, document.querySelector('#files-message'));
 }
 
 async function createFolder() {
@@ -1308,30 +1300,6 @@ document.querySelector('#files-up').addEventListener('click', () => loadFiles(pa
 document.querySelector('#file-new').addEventListener('click', createFile);
 document.querySelector('#folder-new').addEventListener('click', createFolder);
 document.querySelector('#file-save').addEventListener('click', saveFile);
-document.querySelector('#file-close').addEventListener('click', () => {
-  fileOpenRequest += 1;
-  openFilePath = null;
-  document.querySelector('#file-editor').hidden = true;
-});
-document.querySelector('#file-editor-content').addEventListener('input', updateFileHighlight);
-document.querySelector('#file-editor-content').addEventListener('scroll', (event) => {
-  const highlight = document.querySelector('.code-highlight');
-  highlight.scrollTop = event.currentTarget.scrollTop;
-  highlight.scrollLeft = event.currentTarget.scrollLeft;
-});
-document.querySelector('#file-editor-content').addEventListener('keydown', (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-    event.preventDefault();
-    saveFile();
-    return;
-  }
-  if (event.key === 'Tab' && !event.shiftKey) {
-    event.preventDefault();
-    const editor = event.currentTarget;
-    editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end');
-    updateFileHighlight();
-  }
-});
 
 document.querySelector('#copy-server-address').addEventListener('click', async () => {
   const address = document.querySelector('#server-address').textContent.trim();

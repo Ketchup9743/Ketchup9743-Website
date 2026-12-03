@@ -1,12 +1,16 @@
 const IDE_STARTERS = {
   python: 'name = input("Enter your name: ")\nprint(f"Hello, {name}!")\n',
   csharp: 'Console.WriteLine("Enter your name:");\nvar name = Console.ReadLine();\nConsole.WriteLine($"Hello, {name}!");\n',
+  java: 'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner input = new Scanner(System.in);\n        String name = input.hasNextLine() ? input.nextLine() : "world";\n        System.out.println("Hello, " + name + "!");\n    }\n}\n',
 };
+const IDE_FILE_EXTENSIONS = { py: 'python', cs: 'csharp', java: 'java' };
+const IDE_FILE_NAMES = { python: 'scratch.py', csharp: 'scratch.cs', java: 'scratch.java' };
 const PRISM_BASE = 'https://cdn.jsdelivr.net/npm/prismjs@1.30.0/';
 const PRISM_INTEGRITY = {
   core: 'sha384-Cn/s7dpCMIb2rgIjtCYcpcv3LPJjUciybJ5G/sGMK025lFiqdJ4pRgUEgIcolGuJ',
   python: 'sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m',
   csharp: 'sha384-nMKYzg6yfy0qgpaRpVhHvZp0gT5sgvmZYlFC0XAKZSp+zFUB9rE6zsdmIEiou4bV',
+  java: 'sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D',
 };
 
 const languageSelect = document.querySelector('#ide-language');
@@ -18,9 +22,17 @@ const output = document.querySelector('#ide-output');
 const status = document.querySelector('#ide-status');
 const runButton = document.querySelector('#ide-run');
 const stopButton = document.querySelector('#ide-stop');
+const saveButton = document.querySelector('#file-save');
+const filePathLabel = document.querySelector('#ide-file-path');
+const editorTabName = document.querySelector('#ide-editor-tab-name');
+const ideCard = document.querySelector('#ide-card');
+const fullscreenButton = document.querySelector('#ide-fullscreen');
 let currentLanguage = languageSelect.value;
+let currentHighlightLanguage = currentLanguage;
+let currentFilePath = null;
 let worker = null;
 let workerLanguage = null;
+let compileAbortController = null;
 let runTimer = null;
 let activeRun = false;
 let prismPromise = null;
@@ -82,6 +94,8 @@ function setRunning(running) {
 function stopRunner(message = 'Stopped') {
   if (runTimer) clearTimeout(runTimer);
   runTimer = null;
+  compileAbortController?.abort();
+  compileAbortController = null;
   worker?.terminate();
   worker = null;
   workerLanguage = null;
@@ -92,9 +106,52 @@ function stopRunner(message = 'Stopped') {
 function completeRun(success) {
   if (runTimer) clearTimeout(runTimer);
   runTimer = null;
+  compileAbortController = null;
   setRunning(false);
   setStatus(success ? 'Finished' : 'Finished with errors', !success);
 }
+
+function updateFileLabels(path = IDE_FILE_NAMES[currentLanguage]) {
+  filePathLabel.textContent = path;
+  editorTabName.textContent = path.split('/').pop();
+}
+
+function setIDEFile(path, content, syntaxLanguage) {
+  stopRunner('Ready');
+  currentFilePath = path;
+  const extension = path.split('.').pop().toLowerCase();
+  const language = IDE_FILE_EXTENSIONS[extension];
+  if (language) {
+    codeByLanguage[currentLanguage] = codeInput.value;
+    currentLanguage = language;
+    languageSelect.value = language;
+  }
+  currentHighlightLanguage = syntaxLanguage || language || currentLanguage;
+  codeInput.value = content;
+  codeByLanguage[currentLanguage] = content;
+  saveButton.disabled = false;
+  updateFileLabels(path);
+  runButton.disabled = false;
+}
+
+function clearIDEFile() {
+  currentFilePath = null;
+  if (currentLanguage === 'java') {
+    currentLanguage = 'python';
+    languageSelect.value = currentLanguage;
+  }
+  currentHighlightLanguage = currentLanguage;
+  codeInput.value = codeByLanguage[currentLanguage] || '';
+  saveButton.disabled = true;
+  runButton.disabled = false;
+  updateFileLabels();
+  void updateHighlight();
+}
+
+window.setIDEFile = setIDEFile;
+window.clearIDEFile = clearIDEFile;
+window.getIDECode = () => codeInput.value;
+window.refreshIDEHighlight = () => void updateHighlight();
 
 function createWorker(language) {
   if (worker && workerLanguage === language) return worker;
@@ -126,6 +183,18 @@ async function runCode() {
   if (activeRun) return;
   clearTerminal();
   setRunning(true);
+  if (currentLanguage === 'java') {
+    setStatus('Submitting Java source to Judge0…');
+    compileAbortController = new AbortController();
+    const controller = compileAbortController;
+    runTimer = setTimeout(() => {
+      appendTerminalText('Java compilation timed out and polling was stopped.\n');
+      stopRunner('Timed out');
+      status.classList.add('is-error');
+    }, 75_000);
+    await runJavaCode(controller);
+    return;
+  }
   setStatus(`Starting ${currentLanguage === 'python' ? 'Python' : 'C#'}…`);
 
   try {
@@ -147,6 +216,61 @@ async function runCode() {
   }
 }
 
+async function runJavaCode(controller) {
+  const sendRequest = async (body) => {
+    const response = await fetch('/api/compile/java', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    let result;
+    try {
+      result = await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError) throw new Error('The Java compiler returned an invalid response.');
+      throw error;
+    }
+    if (!response.ok) throw new Error(result?.error || `Java compile request failed (${response.status}).`);
+    return result;
+  };
+
+  try {
+    const submission = await sendRequest({
+      action: 'submit',
+      source: codeInput.value,
+      stdin: stdinInput.value,
+    });
+    if (typeof submission.token !== 'string') throw new Error('Judge0 did not return a submission token.');
+
+    for (let attempt = 0; attempt < 45; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (controller.signal.aborted) return;
+      const result = await sendRequest({ action: 'poll', token: submission.token });
+      if (result.status?.id === 1 || result.status?.id === 2) {
+        setStatus(result.status.description || 'Compiling Java…');
+        continue;
+      }
+      if (!Number.isInteger(result.status?.id)) throw new Error('Judge0 returned an invalid compilation status.');
+      if (result.stdout) appendTerminalText(result.stdout);
+      if (result.compile_output) appendTerminalText(`${result.compile_output}\n`);
+      if (result.stderr) appendTerminalText(`${result.stderr}\n`);
+      if (result.message) appendTerminalText(`${result.message}\n`);
+      if (!result.stdout && !result.compile_output && !result.stderr && !result.message) {
+        appendTerminalText(`${result.status.description}\n`);
+      }
+      completeRun(result.status.id === 3);
+      return;
+    }
+    appendTerminalText('Judge0 did not finish before the polling limit.\n');
+    completeRun(false);
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    appendTerminalText(`${error instanceof Error ? error.message : String(error)}\n`);
+    completeRun(false);
+  }
+}
+
 function loadPrismScript(path, integrity) {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
@@ -160,7 +284,7 @@ function loadPrismScript(path, integrity) {
 }
 
 async function updateHighlight() {
-  const language = currentLanguage === 'python' ? 'python' : 'csharp';
+  const language = currentHighlightLanguage;
   if (!prismPromise) {
     prismPromise = window.Prism
       ? Promise.resolve()
@@ -173,17 +297,22 @@ async function updateHighlight() {
   try {
     await prismPromise;
     if (!window.Prism.languages[language]) {
-      if (!prismLanguagePromises.has(language)) {
-        const languagePromise = loadPrismScript(`components/prism-${language}.min.js`, PRISM_INTEGRITY[language])
-          .catch((error) => {
-            prismLanguagePromises.delete(language);
-            throw error;
-          });
-        prismLanguagePromises.set(language, languagePromise);
+      if (PRISM_INTEGRITY[language]) {
+        if (!prismLanguagePromises.has(language)) {
+          const languagePromise = loadPrismScript(`components/prism-${language}.min.js`, PRISM_INTEGRITY[language])
+            .catch((error) => {
+              prismLanguagePromises.delete(language);
+              throw error;
+            });
+          prismLanguagePromises.set(language, languagePromise);
+        }
+        await prismLanguagePromises.get(language);
+      } else if (typeof window.loadPrismLanguage === 'function') {
+        await window.loadPrismLanguage(language);
       }
-      await prismLanguagePromises.get(language);
     }
-    if (language !== (currentLanguage === 'python' ? 'python' : 'csharp')) return;
+    if (language !== currentHighlightLanguage) return;
+    if (!window.Prism.languages[language]) throw new Error('Syntax highlighting is unavailable.');
     const grammar = window.Prism.languages[language];
     codeEditor.classList.remove('is-plain');
     codeHighlight.className = `language-${language}`;
@@ -197,8 +326,11 @@ async function updateHighlight() {
 languageSelect.addEventListener('change', () => {
   codeByLanguage[currentLanguage] = codeInput.value;
   currentLanguage = languageSelect.value;
+  currentHighlightLanguage = currentLanguage;
   codeInput.value = codeByLanguage[currentLanguage];
-  if (workerLanguage && workerLanguage !== currentLanguage) stopRunner();
+  if ((workerLanguage && workerLanguage !== currentLanguage) || compileAbortController) stopRunner();
+  runButton.disabled = false;
+  if (!currentFilePath) updateFileLabels();
   void updateHighlight();
 });
 
@@ -218,10 +350,26 @@ codeInput.addEventListener('keydown', (event) => {
   } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     void runCode();
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    window.saveIDEFile?.();
   }
 });
 runButton.addEventListener('click', () => void runCode());
 stopButton.addEventListener('click', () => stopRunner());
+fullscreenButton.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await ideCard.requestFullscreen();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : 'Fullscreen could not be opened.', true);
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  const fullscreen = document.fullscreenElement === ideCard;
+  fullscreenButton.textContent = fullscreen ? 'Exit fullscreen ⤢' : 'Fullscreen ⛶';
+  fullscreenButton.setAttribute('aria-label', fullscreen ? 'Exit fullscreen' : 'Enter fullscreen');
+});
 document.querySelectorAll('[data-server-tab]').forEach((button) => {
   button.addEventListener('click', () => {
     if (button.dataset.serverTab === 'ide') void updateHighlight();
@@ -230,3 +378,4 @@ document.querySelectorAll('[data-server-tab]').forEach((button) => {
 window.addEventListener('beforeunload', () => worker?.terminate());
 
 codeInput.value = IDE_STARTERS[currentLanguage];
+updateFileLabels();
