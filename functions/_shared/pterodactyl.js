@@ -52,7 +52,27 @@ export async function fetchPterodactylJson(request, env, resource = '', options 
       signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) {
-      return { response: jsonResponse({ error: `Pterodactyl API request failed (${response.status}).` }, 502) };
+      const responseBody = await response.text();
+      let detail = '';
+      try {
+        const errorBody = JSON.parse(responseBody);
+        const apiDetails = [
+          ...(Array.isArray(errorBody?.errors)
+            ? errorBody.errors.map((error) => error?.detail)
+            : []),
+          errorBody?.message,
+          errorBody?.detail,
+          errorBody?.error,
+        ];
+        const apiDetail = apiDetails.find((value) => typeof value === 'string' && value.trim());
+        if (apiDetail) {
+          detail = apiDetail.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+        }
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+      const message = `Pterodactyl API request failed (${response.status})${detail ? `: ${detail}` : '.'}`;
+      return { response: jsonResponse({ error: message }, 502) };
     }
     if (response.status === 204) return { data: null };
     const responseType = (response.headers.get('Content-Type') || '').toLowerCase();
