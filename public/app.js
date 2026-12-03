@@ -531,7 +531,6 @@ function resetPowerTerminal() {
 function openServer(server) {
   fileOpenRequest += 1;
   openFilePath = null;
-  window.clearIDEFile?.();
   selectedServer = server;
   stopResourcePolling();
   resetResourceHistory();
@@ -574,13 +573,11 @@ function selectServerTab(tab) {
   }
   if (tab !== 'console') disconnectConsole(false);
   if (tab === 'console') appendConsoleLine('Select Connect to open the server console.');
-  if (tab === 'ide') {
-    loadFiles(currentDirectory);
+  if (tab === 'files') loadFiles(currentDirectory);
+  if (tab === 'code') {
+    window.loadLocalWorkspace?.();
     window.refreshIDEHighlight?.();
   }
-  if (tab === 'databases') loadDatabases();
-  if (tab === 'schedules') loadSchedules();
-  if (tab === 'users') loadUsers();
   if (tab === 'backups') loadBackups();
   if (tab === 'startup') loadStartup();
   if (tab === 'network') loadNetwork();
@@ -789,6 +786,7 @@ function loadFiles(directory = currentDirectory) {
   const list = document.querySelector('#file-list');
   showPanelMessage(message, 'Loading directory…');
   list.replaceChildren();
+  document.querySelector('#file-editor').hidden = true;
   apiGet(`/api/pterodactyl/servers/${encodeURIComponent(selectedServer.identifier)}/data/files-list?directory=${encodeURIComponent(currentDirectory)}`)
     .then((result) => {
       const entries = Array.isArray(result.data) ? result.data : [];
@@ -844,6 +842,7 @@ function parentPath(path) {
 async function openFile(path) {
   const requestId = ++fileOpenRequest;
   const message = document.querySelector('#files-message');
+  const editor = document.querySelector('#file-editor');
   showPanelMessage(message, `Loading ${path}…`);
   try {
     const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(selectedServer.identifier)}/data/files-contents?file=${encodeURIComponent(path)}`);
@@ -851,7 +850,8 @@ async function openFile(path) {
     const content = typeof result === 'string' ? result : result.content;
     if (typeof content !== 'string') throw new Error('Pterodactyl returned invalid file contents.');
     openFilePath = path;
-    window.setIDEFile(path, content, getFileLanguage(path));
+    document.querySelector('#file-editor-path').textContent = path;
+    document.querySelector('#file-editor-content').value = content;
     let syntaxWarning = '';
     try {
       await loadPrismLanguage(getFileLanguage(path));
@@ -859,11 +859,11 @@ async function openFile(path) {
       syntaxWarning = error.message;
     }
     if (requestId !== fileOpenRequest) return;
-    window.refreshIDEHighlight?.();
-    document.querySelector('#file-save').disabled = false;
+    updateFileHighlight();
+    editor.hidden = false;
     if (syntaxWarning) showPanelMessage(message, `${syntaxWarning} The file is still editable as plain text.`);
     else message.hidden = true;
-    document.querySelector('#ide-code').focus();
+    document.querySelector('#file-editor-content').focus();
   } catch (error) {
     if (requestId !== fileOpenRequest) return;
     showPanelMessage(message, error.message, true);
@@ -933,12 +933,28 @@ async function loadPrismLanguage(language) {
 }
 window.loadPrismLanguage = loadPrismLanguage;
 
+function updateFileHighlight() {
+  const editor = document.querySelector('#file-editor-content');
+  const code = document.querySelector('#file-editor-highlight');
+  const container = document.querySelector('#file-editor-code-editor');
+  const language = getFileLanguage(openFilePath || '');
+  const grammar = window.Prism?.languages?.[language];
+  if (grammar && editor.value.length <= 1_000_000) {
+    container.classList.remove('is-plain');
+    code.className = `language-${language}`;
+    code.innerHTML = window.Prism.highlight(editor.value, grammar, language);
+  } else {
+    container.classList.add('is-plain');
+    code.removeAttribute('class');
+    code.textContent = '';
+  }
+}
+
 async function saveFile() {
   if (!openFilePath) return;
-  const content = window.getIDECode();
+  const content = document.querySelector('#file-editor-content').value;
   await runPanelAction('file-write', { file: openFilePath, content }, () => loadFiles(currentDirectory), document.querySelector('#files-message'));
 }
-window.saveIDEFile = saveFile;
 
 async function createFile() {
   const name = window.prompt('New file name');
@@ -965,128 +981,6 @@ async function renameFile(name) {
 async function deleteFile(name) {
   if (!window.confirm(`Delete "${name}"? This cannot be undone.`)) return;
   await runPanelAction('file-delete', { root: currentDirectory, files: [name] }, () => loadFiles(currentDirectory), document.querySelector('#files-message'));
-}
-
-function loadDatabases() {
-  const message = document.querySelector('#databases-message');
-  const list = document.querySelector('#database-list');
-  loadCollection('databases', message, list, (database) => {
-    const row = document.createElement('article');
-    row.className = 'data-row';
-    const info = document.createElement('div');
-    const name = document.createElement('p');
-    name.className = 'data-title';
-    name.textContent = database.name || database.database || 'Database';
-    const detail = document.createElement('p');
-    detail.className = 'data-detail';
-    detail.textContent = `${database.username || '—'} @ ${database.host?.address || database.host || '—'}:${database.host?.port || database.port || '—'}`;
-    info.append(name, detail);
-    const id = database.id || database.uuid || database.name;
-    row.append(info, makeButton('Rotate password', () => {
-      if (window.confirm('Rotate this database password? The current password will stop working.')) {
-        runPanelAction('database-rotate', { database: id }, loadDatabases, message);
-      }
-    }), makeButton('Delete', () => {
-      if (window.confirm('Delete this database? This cannot be undone.')) {
-        runPanelAction('database-delete', { database: id }, loadDatabases, message);
-      }
-    }, 'danger-button'));
-    list.append(row);
-  }, 'No databases are configured for this server.');
-}
-
-function loadSchedules() {
-  const message = document.querySelector('#schedules-message');
-  const list = document.querySelector('#schedule-list');
-  loadCollection('schedules', message, list, (schedule) => {
-    const row = document.createElement('article');
-    row.className = 'data-row';
-    const info = document.createElement('div');
-    const name = document.createElement('p');
-    name.className = 'data-title';
-    name.textContent = schedule.name || 'Scheduled task';
-    const cron = schedule.cron || {};
-    const detail = document.createElement('p');
-    detail.className = 'data-detail';
-    detail.textContent = `${cron.minute ?? '*'} ${cron.hour ?? '*'} ${cron.day_of_month ?? '*'} ${cron.month ?? '*'} ${cron.day_of_week ?? '*'} · ${schedule.is_active ? 'Active' : 'Paused'}`;
-    info.append(name, detail);
-    const id = schedule.id || schedule.uuid;
-    row.append(info);
-    const taskList = document.createElement('div');
-    taskList.className = 'schedule-task-list';
-    const tasks = schedule.relationships?.tasks?.data || [];
-    tasks.forEach(({ attributes: task }) => {
-      if (!task) return;
-      const taskRow = document.createElement('div');
-      taskRow.className = 'schedule-task';
-      const taskDetail = document.createElement('span');
-      taskDetail.textContent = `${task.action || 'Task'}: ${task.payload || ''}`;
-      taskRow.append(taskDetail, makeButton('Remove task', () => runPanelAction(
-        'schedule-task-delete',
-        { schedule: id, task: task.id },
-        loadSchedules,
-        message,
-      ), 'danger-button'));
-      taskList.append(taskRow);
-    });
-    if (tasks.length) row.append(taskList);
-    row.append(makeButton(schedule.is_active ? 'Pause' : 'Resume', () => runPanelAction('schedule-update', {
-      schedule: id,
-      name: schedule.name,
-      minute: cron.minute ?? '*',
-      hour: cron.hour ?? '*',
-      day_of_month: cron.day_of_month ?? '*',
-      month: cron.month ?? '*',
-      day_of_week: cron.day_of_week ?? '*',
-      timezone: schedule.timezone || 'UTC',
-      is_active: !schedule.is_active,
-    }, loadSchedules, message)), makeButton('Run now', () => runPanelAction('schedule-execute', { schedule: id }, loadSchedules, message)), makeButton('Delete', () => {
-      if (window.confirm(`Delete schedule "${schedule.name || ''}"?`)) runPanelAction('schedule-delete', { schedule: id }, loadSchedules, message);
-    }, 'danger-button'), makeButton('Add command task', () => {
-      const command = window.prompt('Command to run for this scheduled task');
-      if (command) runPanelAction('schedule-task-create', {
-        schedule: id,
-        task_action: 'command',
-        payload: command,
-        time_offset: 0,
-        is_queued: true,
-      }, loadSchedules, message);
-    }));
-    list.append(row);
-  }, 'No schedules are set up.');
-}
-
-function loadUsers() {
-  const message = document.querySelector('#users-message');
-  const list = document.querySelector('#user-list');
-  loadCollection('users', message, list, (user) => {
-    const row = document.createElement('article');
-    row.className = 'data-row';
-    const info = document.createElement('div');
-    const name = document.createElement('p');
-    name.className = 'data-title';
-    name.textContent = user.email || user.username || 'Subuser';
-    const detail = document.createElement('p');
-    detail.className = 'data-detail';
-    detail.textContent = `${user.permissions?.length || 0} permissions`;
-    info.append(name, detail);
-    row.append(info, makeButton('Edit access', () => {
-      const permissions = window.prompt(
-        'Enter comma-separated Pterodactyl permissions.',
-        Array.isArray(user.permissions) ? user.permissions.join(', ') : '',
-      );
-      if (permissions === null) return;
-      runPanelAction('user-update', {
-        user: user.uuid || user.id,
-        permissions: permissions.split(',').map((permission) => permission.trim()).filter(Boolean),
-      }, loadUsers, message);
-    }), makeButton('Remove access', () => {
-      if (window.confirm(`Remove ${user.email || 'this user'} from the server?`)) {
-        runPanelAction('user-delete', { user: user.uuid || user.id }, loadUsers, message);
-      }
-    }, 'danger-button'));
-    list.append(row);
-  }, 'No subusers are assigned to this server.');
 }
 
 function loadBackups() {
@@ -1300,6 +1194,30 @@ document.querySelector('#files-up').addEventListener('click', () => loadFiles(pa
 document.querySelector('#file-new').addEventListener('click', createFile);
 document.querySelector('#folder-new').addEventListener('click', createFolder);
 document.querySelector('#file-save').addEventListener('click', saveFile);
+document.querySelector('#file-close').addEventListener('click', () => {
+  fileOpenRequest += 1;
+  openFilePath = null;
+  document.querySelector('#file-editor').hidden = true;
+});
+document.querySelector('#file-editor-content').addEventListener('input', updateFileHighlight);
+document.querySelector('#file-editor-content').addEventListener('scroll', (event) => {
+  const highlight = document.querySelector('#file-editor-code-editor .code-highlight');
+  highlight.scrollTop = event.currentTarget.scrollTop;
+  highlight.scrollLeft = event.currentTarget.scrollLeft;
+});
+document.querySelector('#file-editor-content').addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    saveFile();
+    return;
+  }
+  if (event.key === 'Tab' && !event.shiftKey) {
+    event.preventDefault();
+    const editor = event.currentTarget;
+    editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end');
+    updateFileHighlight();
+  }
+});
 
 document.querySelector('#copy-server-address').addEventListener('click', async () => {
   const address = document.querySelector('#server-address').textContent.trim();
@@ -1314,49 +1232,6 @@ document.querySelector('#copy-server-address').addEventListener('click', async (
   } catch {
     status.textContent = 'Copy failed. Select the address and copy it manually.';
   }
-});
-
-document.querySelector('#database-create-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const database = document.querySelector('#database-name');
-  runPanelAction('database-create', { database: database.value }, () => {
-    database.value = '';
-    loadDatabases();
-  }, document.querySelector('#databases-message'));
-});
-
-document.querySelector('#schedule-create-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const cron = document.querySelector('#schedule-cron').value.trim().split(/\s+/);
-  if (cron.length !== 5) {
-    showPanelMessage(document.querySelector('#schedules-message'), 'Enter five cron fields: minute hour day month weekday.', true);
-    return;
-  }
-  const [minute, hour, day_of_month, month, day_of_week] = cron;
-  const name = document.querySelector('#schedule-name');
-  runPanelAction('schedule-create', {
-    name: name.value,
-    minute,
-    hour,
-    day_of_month,
-    month,
-    day_of_week,
-    timezone: document.querySelector('#schedule-timezone').value,
-    is_active: true,
-  }, () => {
-    name.value = '';
-    loadSchedules();
-  }, document.querySelector('#schedules-message'));
-});
-
-document.querySelector('#user-create-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const email = document.querySelector('#subuser-email');
-  const permissions = [...document.querySelectorAll('.permission-options input:checked')].map((input) => input.value);
-  runPanelAction('user-create', { email: email.value, permissions }, () => {
-    email.value = '';
-    loadUsers();
-  }, document.querySelector('#users-message'));
 });
 
 document.querySelector('#backup-create-form').addEventListener('submit', (event) => {

@@ -3,8 +3,47 @@ const IDE_STARTERS = {
   csharp: 'Console.WriteLine("Enter your name:");\nvar name = Console.ReadLine();\nConsole.WriteLine($"Hello, {name}!");\n',
   java: 'import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner input = new Scanner(System.in);\n        String name = input.hasNextLine() ? input.nextLine() : "world";\n        System.out.println("Hello, " + name + "!");\n    }\n}\n',
 };
+const LOCAL_WORKSPACE_KEY = 'ketchup9743-code-workspace-v1';
 const IDE_FILE_EXTENSIONS = { py: 'python', cs: 'csharp', java: 'java' };
 const IDE_FILE_NAMES = { python: 'scratch.py', csharp: 'scratch.cs', java: 'scratch.java' };
+const SYNTAX_LANGUAGES = {
+  bash: 'bash',
+  cjs: 'javascript',
+  cs: 'csharp',
+  css: 'css',
+  htm: 'markup',
+  html: 'markup',
+  java: 'java',
+  js: 'javascript',
+  json: 'json',
+  md: 'markdown',
+  markdown: 'markdown',
+  mjs: 'javascript',
+  properties: 'properties',
+  py: 'python',
+  scss: 'scss',
+  sh: 'bash',
+  sql: 'sql',
+  ts: 'typescript',
+  tsx: 'tsx',
+  xml: 'markup',
+  yaml: 'yaml',
+  yml: 'yaml',
+};
+const DEVICON_BY_EXTENSION = {
+  cjs: 'devicon-javascript-plain colored',
+  cs: 'devicon-csharp-plain colored',
+  css: 'devicon-css3-plain colored',
+  htm: 'devicon-html5-plain colored',
+  html: 'devicon-html5-plain colored',
+  java: 'devicon-java-plain colored',
+  js: 'devicon-javascript-plain colored',
+  json: 'devicon-json-plain colored',
+  mjs: 'devicon-javascript-plain colored',
+  py: 'devicon-python-plain colored',
+  ts: 'devicon-typescript-plain colored',
+  tsx: 'devicon-typescript-plain colored',
+};
 const PRISM_BASE = 'https://cdn.jsdelivr.net/npm/prismjs@1.30.0/';
 const PRISM_INTEGRITY = {
   core: 'sha384-Cn/s7dpCMIb2rgIjtCYcpcv3LPJjUciybJ5G/sGMK025lFiqdJ4pRgUEgIcolGuJ',
@@ -22,14 +61,19 @@ const output = document.querySelector('#ide-output');
 const status = document.querySelector('#ide-status');
 const runButton = document.querySelector('#ide-run');
 const stopButton = document.querySelector('#ide-stop');
-const saveButton = document.querySelector('#file-save');
+const saveButton = document.querySelector('#code-save');
 const filePathLabel = document.querySelector('#ide-file-path');
 const editorTabName = document.querySelector('#ide-editor-tab-name');
-const ideCard = document.querySelector('#ide-card');
-const fullscreenButton = document.querySelector('#ide-fullscreen');
+const ideCard = document.querySelector('#code-card');
+const fullscreenButton = document.querySelector('#code-fullscreen');
+const codeDirectoryInput = document.querySelector('#code-directory');
+const codeFilesMessage = document.querySelector('#code-files-message');
+const codeFileList = document.querySelector('#code-file-list');
+const codeStatusLanguage = document.querySelector('#code-status-language');
 let currentLanguage = languageSelect.value;
 let currentHighlightLanguage = currentLanguage;
-let currentFilePath = null;
+let currentCodeFilePath = null;
+let currentCodeDirectory = '/';
 let worker = null;
 let workerLanguage = null;
 let compileAbortController = null;
@@ -39,6 +83,8 @@ let prismPromise = null;
 const prismLanguagePromises = new Map();
 const codeByLanguage = { ...IDE_STARTERS };
 let ansiState = { color: null, bold: false };
+let localWorkspace = { version: 1, entries: { '/': { type: 'directory' } } };
+let workspaceLoadError = null;
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -116,9 +162,207 @@ function updateFileLabels(path = IDE_FILE_NAMES[currentLanguage]) {
   editorTabName.textContent = path.split('/').pop();
 }
 
-function setIDEFile(path, content, syntaxLanguage) {
+function parentLocalPath(path) {
+  const index = path.lastIndexOf('/');
+  return index <= 0 ? '/' : path.slice(0, index);
+}
+
+function normalizeLocalPath(path) {
+  if (typeof path !== 'string' || path.includes('\0') || path.includes('\\')) {
+    throw new Error('Enter a valid local workspace path.');
+  }
+  const parts = [];
+  for (const part of path.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') parts.pop();
+    else parts.push(part);
+  }
+  return `/${parts.join('/')}`;
+}
+
+function readLocalWorkspace() {
+  let saved;
+  try {
+    saved = localStorage.getItem(LOCAL_WORKSPACE_KEY);
+  } catch {
+    throw new Error('Browser storage is unavailable for the local Code workspace.');
+  }
+  if (saved === null) return { version: 1, entries: { '/': { type: 'directory' } } };
+
+  let workspace;
+  try {
+    workspace = JSON.parse(saved);
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new Error('Saved Code workspace data is invalid.');
+    throw error;
+  }
+  if (!workspace || workspace.version !== 1 || !workspace.entries
+    || typeof workspace.entries !== 'object' || Array.isArray(workspace.entries)
+    || workspace.entries['/']?.type !== 'directory') {
+    throw new Error('Saved Code workspace data has an invalid structure.');
+  }
+
+  for (const [path, entry] of Object.entries(workspace.entries)) {
+    if (path === '/') continue;
+    const parts = path.split('/').filter(Boolean);
+    if (!path.startsWith('/') || path.includes('\0') || path.includes('\\')
+      || parts.some((part) => part === '.' || part === '..')
+      || normalizeLocalPath(path) !== path
+      || !entry || !['directory', 'file'].includes(entry.type)
+      || (entry.type === 'file' && typeof entry.content !== 'string')) {
+      throw new Error('Saved Code workspace contains an invalid entry.');
+    }
+    if (workspace.entries[parentLocalPath(path)]?.type !== 'directory') {
+      throw new Error('Saved Code workspace contains an entry without a parent folder.');
+    }
+  }
+  return workspace;
+}
+
+function showCodeFilesMessage(message, isError = false) {
+  codeFilesMessage.hidden = false;
+  codeFilesMessage.textContent = message;
+  codeFilesMessage.classList.toggle('is-error', isError);
+}
+
+function renderLocalFiles() {
+  codeDirectoryInput.value = currentCodeDirectory;
+  codeFileList.replaceChildren();
+  if (workspaceLoadError) {
+    showCodeFilesMessage(workspaceLoadError, true);
+    return;
+  }
+
+  const directEntries = Object.entries(localWorkspace.entries)
+    .filter(([path]) => path !== '/' && parentLocalPath(path) === currentCodeDirectory)
+    .sort(([pathA, entryA], [pathB, entryB]) => {
+      if (entryA.type !== entryB.type) return entryA.type === 'directory' ? -1 : 1;
+      return pathA.localeCompare(pathB);
+    });
+  if (!directEntries.length) {
+    showCodeFilesMessage(currentCodeDirectory === '/'
+      ? 'No files or folders yet. Create one to start.'
+      : 'This folder is empty.');
+    return;
+  }
+  codeFilesMessage.hidden = true;
+  directEntries.forEach(([path, entry]) => {
+    const name = path.split('/').pop();
+    const row = document.createElement('article');
+    row.className = 'file-row ide-local-file-row';
+    const open = document.createElement('button');
+    open.className = 'file-open ide-local-open';
+    open.type = 'button';
+    open.append(createWorkspaceIcon(name, entry.type === 'directory'));
+    const label = document.createElement('span');
+    label.className = 'ide-entry-name';
+    label.textContent = name;
+    open.append(label);
+    open.addEventListener('click', () => {
+      if (entry.type === 'directory') {
+        currentCodeDirectory = path;
+        renderLocalFiles();
+      } else {
+        openLocalFile(path);
+      }
+    });
+    const meta = document.createElement('span');
+    meta.className = 'file-meta';
+    meta.textContent = entry.type === 'directory'
+      ? 'Folder'
+      : `${new TextEncoder().encode(entry.content).byteLength} B`;
+    const remove = document.createElement('button');
+    remove.className = 'danger-button';
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', `Delete ${name}`);
+    remove.addEventListener('click', () => deleteLocalEntry(path));
+    row.append(open, meta, remove);
+    codeFileList.append(row);
+  });
+}
+
+function createWorkspaceIcon(name, isDirectory) {
+  if (isDirectory) {
+    const icon = document.createElement('span');
+    icon.className = 'ide-entry-icon ide-folder-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 20 16" focusable="false"><path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h5l2 2H17.5A1.5 1.5 0 0 1 19 4.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 1 13.5z"/></svg>';
+    return icon;
+  }
+  const extension = name.split('.').pop().toLowerCase();
+  const icon = document.createElement('i');
+  icon.className = `ide-entry-icon ${DEVICON_BY_EXTENSION[extension] || 'ide-generic-file-icon'}`;
+  icon.setAttribute('aria-hidden', 'true');
+  if (!DEVICON_BY_EXTENSION[extension]) icon.textContent = '▤';
+  return icon;
+}
+
+function persistLocalWorkspace(entries) {
+  if (workspaceLoadError) {
+    showCodeFilesMessage(workspaceLoadError, true);
+    return false;
+  }
+  try {
+    localStorage.setItem(LOCAL_WORKSPACE_KEY, JSON.stringify({ version: 1, entries }));
+  } catch (error) {
+    const message = error?.name === 'QuotaExceededError'
+      ? 'Browser storage is full; the workspace was not saved.'
+      : 'Browser storage could not save the workspace.';
+    showCodeFilesMessage(message, true);
+    return false;
+  }
+  localWorkspace = { version: 1, entries };
+  renderLocalFiles();
+  return true;
+}
+
+function validLocalName(name) {
+  return typeof name === 'string' && name.trim() === name && name.length > 0
+    && name.length <= 128 && name !== '.' && name !== '..'
+    && !/[\\/\0]/.test(name);
+}
+
+function createLocalFile() {
+  const name = window.prompt('New file name');
+  if (name === null) return;
+  if (!validLocalName(name)) {
+    showCodeFilesMessage('Enter a valid file name without slashes.', true);
+    return;
+  }
+  const path = normalizeLocalPath(`${currentCodeDirectory}/${name}`);
+  if (localWorkspace.entries[path]) {
+    showCodeFilesMessage('A file or folder with that name already exists.', true);
+    return;
+  }
+  if (persistLocalWorkspace({ ...localWorkspace.entries, [path]: { type: 'file', content: '' } })) {
+    openLocalFile(path);
+  }
+}
+
+function createLocalFolder() {
+  const name = window.prompt('New folder name');
+  if (name === null) return;
+  if (!validLocalName(name)) {
+    showCodeFilesMessage('Enter a valid folder name without slashes.', true);
+    return;
+  }
+  const path = normalizeLocalPath(`${currentCodeDirectory}/${name}`);
+  if (localWorkspace.entries[path]) {
+    showCodeFilesMessage('A file or folder with that name already exists.', true);
+    return;
+  }
+  persistLocalWorkspace({ ...localWorkspace.entries, [path]: { type: 'directory' } });
+}
+
+function openLocalFile(path) {
+  const entry = localWorkspace.entries[path];
+  if (!entry || entry.type !== 'file') {
+    showCodeFilesMessage('That local file no longer exists.', true);
+    return;
+  }
   stopRunner('Ready');
-  currentFilePath = path;
+  currentCodeFilePath = path;
   const extension = path.split('.').pop().toLowerCase();
   const language = IDE_FILE_EXTENSIONS[extension];
   if (language) {
@@ -126,31 +370,63 @@ function setIDEFile(path, content, syntaxLanguage) {
     currentLanguage = language;
     languageSelect.value = language;
   }
-  currentHighlightLanguage = syntaxLanguage || language || currentLanguage;
-  codeInput.value = content;
-  codeByLanguage[currentLanguage] = content;
+  currentHighlightLanguage = SYNTAX_LANGUAGES[extension] || 'none';
+  codeInput.value = entry.content;
+  codeByLanguage[currentLanguage] = entry.content;
   saveButton.disabled = false;
+  codeStatusLanguage.textContent = languageSelect.selectedOptions[0].textContent;
   updateFileLabels(path);
-  runButton.disabled = false;
-}
-
-function clearIDEFile() {
-  currentFilePath = null;
-  if (currentLanguage === 'java') {
-    currentLanguage = 'python';
-    languageSelect.value = currentLanguage;
-  }
-  currentHighlightLanguage = currentLanguage;
-  codeInput.value = codeByLanguage[currentLanguage] || '';
-  saveButton.disabled = true;
-  runButton.disabled = false;
-  updateFileLabels();
   void updateHighlight();
 }
 
-window.setIDEFile = setIDEFile;
-window.clearIDEFile = clearIDEFile;
-window.getIDECode = () => codeInput.value;
+function saveLocalFile() {
+  if (!currentCodeFilePath || workspaceLoadError) return;
+  const content = codeInput.value;
+  if (new TextEncoder().encode(content).byteLength > 262_144) {
+    showCodeFilesMessage('Code files are limited to 256 KB.', true);
+    return;
+  }
+  const currentEntry = localWorkspace.entries[currentCodeFilePath];
+  if (!currentEntry || currentEntry.type !== 'file') {
+    showCodeFilesMessage('The open local file no longer exists.', true);
+    return;
+  }
+  const entries = {
+    ...localWorkspace.entries,
+    [currentCodeFilePath]: { type: 'file', content },
+  };
+  if (persistLocalWorkspace(entries)) showCodeFilesMessage('Saved in this browser.');
+}
+
+function deleteLocalEntry(path) {
+  const name = path.split('/').pop();
+  if (!window.confirm(`Delete "${name}" from the local Code workspace?`)) return;
+  const entries = { ...localWorkspace.entries };
+  for (const entryPath of Object.keys(entries)) {
+    if (entryPath === path || entryPath.startsWith(`${path}/`)) delete entries[entryPath];
+  }
+  if (!persistLocalWorkspace(entries)) return;
+  if (currentCodeFilePath === path || currentCodeFilePath?.startsWith(`${path}/`)) {
+    currentCodeFilePath = null;
+    codeInput.value = codeByLanguage[currentLanguage];
+    saveButton.disabled = true;
+    currentHighlightLanguage = currentLanguage;
+    updateFileLabels();
+    void updateHighlight();
+  }
+}
+
+function loadLocalWorkspace() {
+  try {
+    localWorkspace = readLocalWorkspace();
+    workspaceLoadError = null;
+  } catch (error) {
+    workspaceLoadError = error instanceof Error ? error.message : 'The local Code workspace could not be loaded.';
+  }
+  renderLocalFiles();
+}
+
+window.loadLocalWorkspace = loadLocalWorkspace;
 window.refreshIDEHighlight = () => void updateHighlight();
 
 function createWorker(language) {
@@ -324,18 +600,32 @@ async function updateHighlight() {
 }
 
 languageSelect.addEventListener('change', () => {
-  codeByLanguage[currentLanguage] = codeInput.value;
+  const previousLanguage = currentLanguage;
   currentLanguage = languageSelect.value;
-  currentHighlightLanguage = currentLanguage;
-  codeInput.value = codeByLanguage[currentLanguage];
+  if (currentCodeFilePath) {
+    codeByLanguage[currentLanguage] = codeInput.value;
+    const extension = currentCodeFilePath.split('.').pop().toLowerCase();
+    currentHighlightLanguage = SYNTAX_LANGUAGES[extension] || currentLanguage;
+    showCodeFilesMessage('Unsaved changes.');
+  } else {
+    codeByLanguage[previousLanguage] = codeInput.value;
+    codeInput.value = codeByLanguage[currentLanguage] || IDE_STARTERS[currentLanguage];
+    currentHighlightLanguage = currentLanguage;
+    updateFileLabels();
+  }
   if ((workerLanguage && workerLanguage !== currentLanguage) || compileAbortController) stopRunner();
   runButton.disabled = false;
-  if (!currentFilePath) updateFileLabels();
+  codeStatusLanguage.textContent = languageSelect.selectedOptions[0].textContent;
+  if (currentCodeFilePath) saveButton.disabled = false;
   void updateHighlight();
 });
 
 codeInput.addEventListener('input', () => {
   codeByLanguage[currentLanguage] = codeInput.value;
+  if (currentCodeFilePath) {
+    saveButton.disabled = false;
+    showCodeFilesMessage('Unsaved changes.');
+  }
   void updateHighlight();
 });
 codeInput.addEventListener('scroll', () => {
@@ -352,11 +642,33 @@ codeInput.addEventListener('keydown', (event) => {
     void runCode();
   } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    window.saveIDEFile?.();
+    saveLocalFile();
   }
 });
 runButton.addEventListener('click', () => void runCode());
 stopButton.addEventListener('click', () => stopRunner());
+saveButton.addEventListener('click', saveLocalFile);
+document.querySelector('#code-new-file').addEventListener('click', createLocalFile);
+document.querySelector('#code-new-folder').addEventListener('click', createLocalFolder);
+document.querySelector('#code-files-refresh').addEventListener('click', loadLocalWorkspace);
+document.querySelector('#code-files-up').addEventListener('click', () => {
+  currentCodeDirectory = parentLocalPath(currentCodeDirectory);
+  renderLocalFiles();
+});
+codeDirectoryInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  try {
+    const path = normalizeLocalPath(codeDirectoryInput.value);
+    if (localWorkspace.entries[path]?.type !== 'directory') throw new Error('That local folder does not exist.');
+    currentCodeDirectory = path;
+    renderLocalFiles();
+  } catch (error) {
+    showCodeFilesMessage(error instanceof Error ? error.message : 'Invalid folder path.', true);
+    codeDirectoryInput.value = currentCodeDirectory;
+  }
+});
+document.querySelector('#code-explorer-button').addEventListener('click', () => codeDirectoryInput.focus());
+document.querySelector('#code-run-shortcut').addEventListener('click', () => void runCode());
 fullscreenButton.addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -372,10 +684,12 @@ document.addEventListener('fullscreenchange', () => {
 });
 document.querySelectorAll('[data-server-tab]').forEach((button) => {
   button.addEventListener('click', () => {
-    if (button.dataset.serverTab === 'ide') void updateHighlight();
+    if (button.dataset.serverTab === 'code') void updateHighlight();
   });
 });
 window.addEventListener('beforeunload', () => worker?.terminate());
 
 codeInput.value = IDE_STARTERS[currentLanguage];
+codeStatusLanguage.textContent = languageSelect.selectedOptions[0].textContent;
 updateFileLabels();
+loadLocalWorkspace();

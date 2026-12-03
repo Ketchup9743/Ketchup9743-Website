@@ -105,10 +105,8 @@
           <nav class="server-tabs" aria-label="Server sections">
             <button class="server-tab active" type="button" data-server-tab="dashboard" aria-current="page">Dashboard</button>
             <button class="server-tab" type="button" data-server-tab="console">Console</button>
-            <button class="server-tab" type="button" data-server-tab="ide">IDE</button>
-            <button class="server-tab" type="button" data-server-tab="databases">Databases</button>
-            <button class="server-tab" type="button" data-server-tab="schedules">Schedules</button>
-            <button class="server-tab" type="button" data-server-tab="users">Users</button>
+            <button class="server-tab" type="button" data-server-tab="files">Files</button>
+            <button class="server-tab" type="button" data-server-tab="code">Code</button>
             <button class="server-tab" type="button" data-server-tab="backups">Backups</button>
             <button class="server-tab" type="button" data-server-tab="mods">Mods</button>
             <button class="server-tab" type="button" data-server-tab="startup">Startup</button>
@@ -225,11 +223,34 @@
             </article>
           </section>
 
-          <section class="server-tab-panel" id="tab-ide" hidden>
-            <article class="card detail-card ide-card" id="ide-card">
+          <section class="server-tab-panel" id="tab-files" hidden>
+            <article class="card detail-card">
+              <div class="card-heading"><div><p class="section-index">SERVER <span>/ FILES</span></p><h2>File manager</h2></div><span class="tiny-icon" aria-hidden="true">⌁</span></div>
+              <p class="detail-description">Browse and edit text files on your server.</p>
+              <div class="file-toolbar">
+                <button class="secondary-button" id="files-up" type="button">Up</button>
+                <input id="file-directory" aria-label="Current directory" value="/" spellcheck="false">
+                <button class="secondary-button" id="files-refresh" type="button">Refresh</button>
+                <button class="action-button" id="file-new" type="button">New file</button>
+                <button class="secondary-button" id="folder-new" type="button">New folder</button>
+              </div>
+              <div class="panel-message" id="files-message" role="status" aria-live="polite">Choose Files to load the server directory.</div>
+              <div class="file-list" id="file-list"></div>
+              <section class="file-editor" id="file-editor" hidden>
+                <div class="card-heading"><p class="detail-label" id="file-editor-path"></p><div class="editor-actions"><button class="action-button" id="file-save" type="button">Save file</button><button class="secondary-button" id="file-close" type="button">Close</button></div></div>
+                <div class="code-editor" id="file-editor-code-editor">
+                  <pre class="code-highlight" aria-hidden="true"><code id="file-editor-highlight"></code></pre>
+                  <textarea id="file-editor-content" spellcheck="false" wrap="off" aria-label="File contents"></textarea>
+                </div>
+              </section>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-code" hidden>
+            <article class="card detail-card ide-card" id="code-card">
               <div class="card-heading ide-heading">
-                <div><p class="section-index">WORKSPACE <span>/ IDE</span></p><h2>Code Studio</h2></div>
-                <button class="secondary-button" id="ide-fullscreen" type="button" aria-label="Enter fullscreen">Fullscreen ⛶</button>
+                <div><p class="section-index">WORKSPACE <span>/ CODE</span></p><h2>Code</h2></div>
+                <button class="secondary-button" id="code-fullscreen" type="button" aria-label="Enter fullscreen">Fullscreen ⛶</button>
               </div>
               <div class="ide-toolbar">
                 <label for="ide-language">Language</label>
@@ -240,25 +261,29 @@
                 </select>
                 <span class="ide-current-file" id="ide-file-path">scratch.py</span>
                 <div class="ide-actions">
-                  <button class="secondary-button" id="file-save" type="button" disabled>Save</button>
+                  <button class="secondary-button" id="code-save" type="button" disabled>Save</button>
                   <button class="action-button" id="ide-run" type="button">Run <span aria-hidden="true">▶</span></button>
                   <button class="secondary-button" id="ide-stop" type="button" disabled>Stop</button>
                 </div>
               </div>
               <div class="ide-workbench" id="ide-workbench">
-                <aside class="ide-explorer" aria-label="Server file explorer">
-                  <div class="ide-pane-heading"><h3>Explorer</h3><span>SERVER FILES</span></div>
+                <aside class="ide-activity-bar" aria-label="Code activity">
+                  <button class="ide-activity-button active" id="code-explorer-button" type="button" title="Explorer" aria-label="Explorer">☷</button>
+                  <button class="ide-activity-button" id="code-run-shortcut" type="button" title="Run code" aria-label="Run code">▶</button>
+                </aside>
+                <aside class="ide-explorer" aria-label="Local Code workspace">
+                  <div class="ide-pane-heading"><h3>Explorer</h3><span>LOCAL</span></div>
                   <div class="ide-file-toolbar">
-                    <button class="secondary-button" id="files-up" type="button" aria-label="Parent directory">↑</button>
-                    <input id="file-directory" aria-label="Current directory" value="/" spellcheck="false">
-                    <button class="secondary-button" id="files-refresh" type="button" aria-label="Refresh files">↻</button>
+                    <button class="secondary-button" id="code-files-up" type="button" aria-label="Parent directory">↑</button>
+                    <input id="code-directory" aria-label="Current directory" value="/" spellcheck="false">
+                    <button class="secondary-button" id="code-files-refresh" type="button" aria-label="Refresh workspace">↻</button>
                   </div>
                   <div class="ide-file-actions">
-                    <button class="secondary-button" id="file-new" type="button">New file</button>
-                    <button class="secondary-button" id="folder-new" type="button">New folder</button>
+                    <button class="secondary-button" id="code-new-file" type="button">New file</button>
+                    <button class="secondary-button" id="code-new-folder" type="button">New folder</button>
                   </div>
-                  <div class="panel-message" id="files-message" role="status" aria-live="polite">Loading server files…</div>
-                  <div class="file-list ide-file-list" id="file-list"></div>
+                  <div class="panel-message" id="code-files-message" role="status" aria-live="polite">Your local workspace is empty.</div>
+                  <div class="file-list ide-file-list" id="code-file-list"></div>
                 </aside>
                 <section class="ide-editor-pane" aria-label="Code editor">
                   <div class="ide-editor-tab"><span aria-hidden="true">●</span><span id="ide-editor-tab-name">scratch.py</span></div>
@@ -279,48 +304,8 @@
                   <pre class="ide-terminal-output" id="ide-output" role="log" aria-live="polite" aria-relevant="additions"></pre>
                 </section>
               </div>
-              <p class="ide-hint" id="ide-hint">Server files are available only after panel sign-in. Python and C# run in your browser. Java source is sent to Judge0 when you run it; configure JUDGE0_API_KEY as a Cloudflare Pages secret.</p>
-            </article>
-          </section>
-
-          <section class="server-tab-panel" id="tab-databases" hidden>
-            <article class="card detail-card">
-              <div class="card-heading"><div><p class="section-index">SERVER <span>/ DATABASES</span></p><h2>Databases</h2></div><span class="tiny-icon" aria-hidden="true">▤</span></div>
-              <form class="inline-create-form" id="database-create-form"><label for="database-name">New database name</label><input id="database-name" required maxlength="48"><button class="action-button" type="submit">Create database</button></form>
-              <div class="panel-message" id="databases-message" role="status" aria-live="polite">Choose Databases to load database information.</div>
-              <div class="data-list" id="database-list"></div>
-            </article>
-          </section>
-
-          <section class="server-tab-panel" id="tab-schedules" hidden>
-            <article class="card detail-card">
-              <div class="card-heading"><div><p class="section-index">SERVER <span>/ SCHEDULES</span></p><h2>Scheduled tasks</h2></div><span class="tiny-icon" aria-hidden="true">◷</span></div>
-              <form class="schedule-create-form" id="schedule-create-form">
-                <label for="schedule-name">Name</label><input id="schedule-name" required maxlength="191">
-                <label for="schedule-cron">Cron: minute hour day month weekday</label><input id="schedule-cron" value="0 0 * * *" required>
-                <label for="schedule-timezone">Timezone</label><input id="schedule-timezone" value="UTC" required>
-                <button class="action-button" type="submit">Create schedule</button>
-              </form>
-              <div class="panel-message" id="schedules-message" role="status" aria-live="polite">Choose Schedules to load scheduled tasks.</div>
-              <div class="data-list" id="schedule-list"></div>
-            </article>
-          </section>
-
-          <section class="server-tab-panel" id="tab-users" hidden>
-            <article class="card detail-card">
-              <div class="card-heading"><div><p class="section-index">SERVER <span>/ USERS</span></p><h2>Subusers</h2></div><span class="tiny-icon" aria-hidden="true">♙</span></div>
-              <form class="inline-create-form" id="user-create-form"><label for="subuser-email">Invite by email</label><input id="subuser-email" type="email" required><button class="action-button" type="submit">Invite user</button></form>
-              <fieldset class="permission-options">
-                <legend>Grant these permissions</legend>
-                <label><input type="checkbox" value="control.console" checked> Console</label>
-                <label><input type="checkbox" value="file.read" checked> Read files</label>
-                <label><input type="checkbox" value="file.update"> Edit files</label>
-                <label><input type="checkbox" value="backup.read"> View backups</label>
-                <label><input type="checkbox" value="backup.create"> Create backups</label>
-              </fieldset>
-              <p class="detail-description">Invited users receive the server access supported by the Client API and your panel permissions.</p>
-              <div class="panel-message" id="users-message" role="status" aria-live="polite">Choose Users to load subusers.</div>
-              <div class="data-list" id="user-list"></div>
+              <div class="ide-statusbar" aria-label="Editor status"><span>LOCAL WORKSPACE</span><span id="code-status-language">Python</span><span>UTF-8</span><span>LF</span></div>
+              <p class="ide-hint" id="ide-hint">Code files stay in this browser and are separate from server Files. Python and C# run locally. Java source is sent to Judge0 when you run it.</p>
             </article>
           </section>
 
