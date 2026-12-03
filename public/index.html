@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/devicon.min.css">
     <script src="app.js" defer></script>
+    <script type="module" src="/ide.js"></script>
   </head>
   <body>
     <div class="site-shell">
@@ -105,6 +106,7 @@
             <button class="server-tab active" type="button" data-server-tab="dashboard" aria-current="page">Dashboard</button>
             <button class="server-tab" type="button" data-server-tab="console">Console</button>
             <button class="server-tab" type="button" data-server-tab="files">Files</button>
+            <button class="server-tab" type="button" data-server-tab="ide">IDE</button>
             <button class="server-tab" type="button" data-server-tab="databases">Databases</button>
             <button class="server-tab" type="button" data-server-tab="schedules">Schedules</button>
             <button class="server-tab" type="button" data-server-tab="users">Users</button>
@@ -154,43 +156,49 @@
               </article>
               <article class="resource-card resource-address card">
                 <span class="resource-icon" aria-hidden="true">⌘</span>
-                <div class="resource-details"><p>Address</p><strong id="server-address">Loading…</strong><span class="resource-address-caption">Primary allocation</span></div>
+                <div class="resource-details">
+                  <p>Address</p>
+                  <div class="resource-address-row"><strong id="server-address">Loading…</strong><button class="copy-address-button" id="copy-server-address" type="button" aria-label="Copy server address">Copy</button></div>
+                  <span class="resource-address-caption">Primary allocation</span>
+                  <span class="address-copy-status" id="address-copy-status" role="status" aria-live="polite"></span>
+                </div>
               </article>
             </div>
-            <section class="dashboard-charts" aria-label="Live resource charts">
+            <p class="resource-alert" id="resource-alert" role="status" aria-live="polite" hidden></p>
+            <section class="dashboard-charts" aria-label="Resource history for the current dashboard visit">
               <article class="chart-card card">
                 <div class="chart-heading"><h2>CPU Load</h2><strong id="cpu-chart-current">—</strong></div>
                 <div class="chart-plot">
                   <div class="chart-axis"><span id="cpu-chart-top">100%</span><span id="cpu-chart-middle">50%</span><span>0%</span></div>
-                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="CPU use over the last minute">
+                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="CPU use, up to the last 10 minutes">
                     <line class="chart-grid-line" x1="0" y1="0" x2="600" y2="0"></line><line class="chart-grid-line" x1="0" y1="75" x2="600" y2="75"></line><line class="chart-grid-line" x1="0" y1="150" x2="600" y2="150"></line>
                     <polyline class="chart-line chart-line-cpu" id="cpu-chart-line" points=""></polyline>
                   </svg>
                 </div>
-                <p class="chart-caption">Live sample every 2 seconds</p>
+                <p class="chart-caption">Samples every 2 seconds · up to 10 minutes</p>
               </article>
               <article class="chart-card card">
                 <div class="chart-heading"><h2>Memory</h2><strong id="memory-chart-current">—</strong></div>
                 <div class="chart-plot">
                   <div class="chart-axis"><span id="memory-chart-top">—</span><span id="memory-chart-middle">—</span><span>0</span></div>
-                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Memory use over the last minute">
+                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Memory use, up to the last 10 minutes">
                     <line class="chart-grid-line" x1="0" y1="0" x2="600" y2="0"></line><line class="chart-grid-line" x1="0" y1="75" x2="600" y2="75"></line><line class="chart-grid-line" x1="0" y1="150" x2="600" y2="150"></line>
                     <polyline class="chart-line chart-line-memory" id="memory-chart-line" points=""></polyline>
                   </svg>
                 </div>
-                <p class="chart-caption">Used memory over the last minute</p>
+                <p class="chart-caption">Used memory · up to 10 minutes</p>
               </article>
               <article class="chart-card card">
                 <div class="chart-heading"><h2>Network Throughput</h2><strong id="network-chart-current">—</strong></div>
                 <div class="chart-plot">
                   <div class="chart-axis"><span id="network-chart-top">—</span><span id="network-chart-middle">—</span><span>0</span></div>
-                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Network throughput over the last minute">
+                  <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Network throughput, up to the last 10 minutes">
                     <line class="chart-grid-line" x1="0" y1="0" x2="600" y2="0"></line><line class="chart-grid-line" x1="0" y1="75" x2="600" y2="75"></line><line class="chart-grid-line" x1="0" y1="150" x2="600" y2="150"></line>
                     <polyline class="chart-line chart-line-rx" id="network-rx-chart-line" points=""></polyline>
                     <polyline class="chart-line chart-line-tx" id="network-tx-chart-line" points=""></polyline>
                   </svg>
                 </div>
-                <div class="chart-legend"><span class="legend-rx">RX</span><span class="legend-tx">TX</span><span class="chart-caption">Last minute</span></div>
+                <div class="chart-legend"><span class="legend-rx">RX</span><span class="legend-tx">TX</span><span class="chart-caption">Up to 10 minutes</span></div>
               </article>
             </section>
             <div class="dashboard-bottom">
@@ -233,8 +241,48 @@
               <div class="file-list" id="file-list"></div>
               <section class="file-editor" id="file-editor" hidden>
                 <div class="card-heading"><p class="detail-label" id="file-editor-path"></p><div class="editor-actions"><button class="action-button" id="file-save" type="button">Save file</button><button class="secondary-button" id="file-close" type="button">Close</button></div></div>
-                <textarea id="file-editor-content" spellcheck="false" aria-label="File contents"></textarea>
+                <div class="code-editor" id="code-editor">
+                  <pre class="code-highlight" aria-hidden="true"><code id="file-editor-highlight"></code></pre>
+                  <textarea id="file-editor-content" spellcheck="false" wrap="off" aria-label="File contents"></textarea>
+                </div>
               </section>
+            </article>
+          </section>
+
+          <section class="server-tab-panel" id="tab-ide" hidden>
+            <article class="card detail-card ide-card">
+              <div class="card-heading">
+                <div><p class="section-index">LOCAL <span>/ IDE</span></p><h2>Browser IDE</h2></div>
+                <span class="tiny-icon" aria-hidden="true">⌘</span>
+              </div>
+              <p class="detail-description">Write and run code in this browser. Your code is not sent to a compiler service.</p>
+              <div class="ide-toolbar">
+                <label for="ide-language">Language</label>
+                <select id="ide-language" aria-label="IDE language">
+                  <option value="python">Python</option>
+                  <option value="csharp">C#</option>
+                </select>
+                <div class="ide-actions">
+                  <button class="action-button" id="ide-run" type="button">Run <span aria-hidden="true">▶</span></button>
+                  <button class="secondary-button" id="ide-stop" type="button" disabled>Stop</button>
+                </div>
+              </div>
+              <div class="code-editor ide-code-editor" id="ide-code-editor">
+                <pre class="code-highlight" aria-hidden="true"><code id="ide-code-highlight"></code></pre>
+                <textarea id="ide-code" spellcheck="false" wrap="off" aria-label="Program code"></textarea>
+              </div>
+              <div class="ide-input-group">
+                <label for="ide-stdin">Standard input <span>(one line per input() or Console.ReadLine())</span></label>
+                <textarea id="ide-stdin" rows="2" spellcheck="false" aria-label="Program standard input">Ketchup9743</textarea>
+              </div>
+              <div class="ide-terminal">
+                <div class="ide-terminal-heading">
+                  <h3>Terminal</h3>
+                  <span id="ide-status" role="status" aria-live="polite">Ready</span>
+                </div>
+                <pre class="ide-terminal-output" id="ide-output" role="log" aria-live="polite" aria-relevant="additions"></pre>
+              </div>
+              <p class="ide-hint" id="ide-hint">Python runs in Pyodide. C# runs with .NET and Roslyn in WebAssembly; use top-level statements rather than a custom Main method. Runtime files load on first use.</p>
             </article>
           </section>
 

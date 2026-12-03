@@ -15,9 +15,27 @@ let consoleSocket = null;
 let consoleRequestId = 0;
 let currentDirectory = '/';
 let openFilePath = null;
+let fileOpenRequest = 0;
 let startupVariables = [];
 const RESOURCE_POLL_INTERVAL_MS = 2000;
-const RESOURCE_HISTORY_LIMIT = 30;
+const RESOURCE_HISTORY_LIMIT = 300;
+const RESOURCE_WARNING_THRESHOLD = 85;
+const PRISM_CDN_BASE = 'https://cdn.jsdelivr.net/npm/prismjs@1.30.0/';
+const PRISM_INTEGRITY = {
+  core: 'sha384-Cn/s7dpCMIb2rgIjtCYcpcv3LPJjUciybJ5G/sGMK025lFiqdJ4pRgUEgIcolGuJ',
+  json: 'sha384-RhrmFFMb0ZCHImjFMpR/UE3VEtIVTCtNrtKQqXCzqXZNJala02N3UbVhi+qzw3CY',
+  python: 'sha384-WJdEkJKrbsqw0evQ4GB6mlsKe5cGTxBOw4KAEIa52ZLB7DDpliGkwdme/HMa5n1m',
+  java: 'sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D',
+  csharp: 'sha384-nMKYzg6yfy0qgpaRpVhHvZp0gT5sgvmZYlFC0XAKZSp+zFUB9rE6zsdmIEiou4bV',
+  scss: 'sha384-kRWiSF1UhVO7HGkpK3GX+OGmVHxBjCBwRxc9EIP3tqScIgDEAizIeCWds1M6ratq',
+  markdown: 'sha384-s888ApkYHxfPsp8n81g77Unl/0XYnYltLvWbwqKHcheRE8/dZPlT4IjW3mRGv/Hd',
+  bash: 'sha384-9WmlN8ABpoFSSHvBGGjhvB3E/D8UkNB9HpLJjBQFC2VSQsM1odiQDv4NbEo+7l15',
+  yaml: 'sha384-AKAiycghK0jDCjD+aavMHzDkLzRR7Yzcwh3+xL/295cvyVMe+cxQfyQC8xxGGcI8',
+  properties: 'sha384-ERMA59XzNH+8QpVm1k3y1MH9gF5oU+zhioXiqJ9+PojFBbV0STwWy8H4x7e6Zexh',
+  sql: 'sha384-/MKWdycCDliku23mP5sYXbZNuXrzgmQO/jsVxwPFn99dVOaXRyKsqDjarqpueGAp',
+};
+let prismCorePromise = null;
+const prismLanguagePromises = new Map();
 const resourceHistory = { cpu: [], memory: [], rx: [], tx: [] };
 let previousNetworkSample = null;
 
@@ -90,13 +108,32 @@ async function loadTechStack() {
       json: ['devicon-json-plain'],
       markdown: ['devicon-markdown-original'],
     };
+    const technologyDocs = {
+      'c#': { url: 'https://learn.microsoft.com/en-us/dotnet/csharp/', label: 'C# documentation' },
+      python: { url: 'https://docs.python.org/3/', label: 'Python documentation' },
+      'html/css': { url: 'https://developer.mozilla.org/en-US/docs/Learn_web_development/Core', label: 'HTML and CSS documentation on MDN' },
+      java: { url: 'https://docs.oracle.com/en/java/', label: 'Java documentation' },
+      javascript: { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript', label: 'JavaScript documentation on MDN' },
+      scss: { url: 'https://sass-lang.com/documentation/syntax/', label: 'SCSS documentation' },
+      json: { url: 'https://www.json.org/json-en.html', label: 'JSON documentation' },
+      markdown: { url: 'https://commonmark.org/help/', label: 'Markdown documentation' },
+    };
     data.technologies.forEach((technology) => {
-      const row = document.createElement('div');
+      const key = technology.name.trim().toLowerCase();
+      const documentation = technologyDocs[key];
+      const row = document.createElement(documentation ? 'a' : 'div');
       row.className = 'stack-row';
+      if (documentation) {
+        row.href = documentation.url;
+        row.target = '_blank';
+        row.rel = 'noopener noreferrer';
+        row.setAttribute('aria-label', `Open ${documentation.label} in a new tab`);
+        row.title = `Open ${documentation.label}`;
+      }
       const iconGroup = document.createElement('span');
       iconGroup.className = 'stack-icons';
       iconGroup.setAttribute('aria-hidden', 'true');
-      const iconClasses = technologyIcons[technology.name.trim().toLowerCase()];
+      const iconClasses = technologyIcons[key];
       if (iconClasses) {
         iconClasses.forEach((iconClass) => {
           const icon = document.createElement('i');
@@ -239,6 +276,10 @@ function resetResourceHistory() {
   document.querySelector('#cpu-chart-current').textContent = '—';
   document.querySelector('#memory-chart-current').textContent = '—';
   document.querySelector('#network-chart-current').textContent = '—';
+  const alert = document.querySelector('#resource-alert');
+  alert.hidden = true;
+  alert.textContent = '';
+  delete alert.dataset.state;
 }
 
 function addResourceSample(history, value) {
@@ -249,12 +290,35 @@ function addResourceSample(history, value) {
 function setChartLine(selector, values, maximum) {
   const line = document.querySelector(selector);
   const points = values.map((value, index) => {
-    const x = (index / (RESOURCE_HISTORY_LIMIT - 1)) * 600;
+    const x = values.length > 1 ? (index / (values.length - 1)) * 600 : 0;
     const y = 150 - (Math.min(maximum, Math.max(0, value)) / maximum) * 150;
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   if (points.length === 1) points.push(`1,${points[0].split(',')[1]}`);
   line.setAttribute('points', points.join(' '));
+}
+
+function updateResourceAlert(metrics) {
+  const alert = document.querySelector('#resource-alert');
+  const warnings = metrics.flatMap(({ name, used, limit }) => {
+    const value = Number(used);
+    const maximum = Number(limit);
+    if (!Number.isFinite(value) || value < 0 || !Number.isFinite(maximum) || maximum <= 0) return [];
+    const percentage = (value / maximum) * 100;
+    return percentage >= RESOURCE_WARNING_THRESHOLD ? [`${name} ${Math.round(percentage)}%`] : [];
+  });
+
+  if (warnings.length === 0) {
+    alert.hidden = true;
+    alert.textContent = '';
+    delete alert.dataset.state;
+    return;
+  }
+
+  const message = `High resource use (${RESOURCE_WARNING_THRESHOLD}% or more): ${warnings.join(', ')}.`;
+  alert.dataset.state = 'warning';
+  alert.hidden = false;
+  if (alert.textContent !== message) alert.textContent = message;
 }
 
 function renderResourceCharts(result, limits) {
@@ -289,11 +353,17 @@ async function refreshResources() {
 
   try {
     const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(identifier)}/resources`);
-    if (selectedServer?.identifier !== identifier) return;
+    if (selectedServer?.identifier !== identifier
+      || document.querySelector('.server-tab.active')?.dataset.serverTab !== 'dashboard') return;
     const limits = selectedServer.limits || {};
     setResourceMetric('cpu', result.cpu, Number(limits.cpu), (value) => `${Number(value).toFixed(1)}%`);
     setResourceMetric('memory', result.memoryBytes, Number(limits.memory) * 1024 * 1024, formatBytes);
     setResourceMetric('disk', result.diskBytes, Number(limits.disk) * 1024 * 1024, formatBytes);
+    updateResourceAlert([
+      { name: 'CPU', used: result.cpu, limit: limits.cpu },
+      { name: 'Memory', used: result.memoryBytes, limit: Number(limits.memory) * 1024 * 1024 },
+      { name: 'Storage', used: result.diskBytes, limit: Number(limits.disk) * 1024 * 1024 },
+    ]);
     updateServerStatus(result.currentState);
     document.querySelector('#resource-updated').textContent = `Updated ${new Date().toLocaleTimeString()}`;
     document.querySelector('#server-uptime').textContent = formatUptime(result.uptime);
@@ -316,7 +386,13 @@ async function refreshResources() {
     addResourceSample(resourceHistory.tx, txRate);
     renderResourceCharts(result, limits);
   } catch (error) {
+    if (selectedServer?.identifier !== identifier
+      || document.querySelector('.server-tab.active')?.dataset.serverTab !== 'dashboard') return;
     document.querySelector('#resource-updated').textContent = error.message;
+    const alert = document.querySelector('#resource-alert');
+    alert.dataset.state = 'stale';
+    alert.textContent = 'Live readings unavailable; resource warning status may be outdated.';
+    alert.hidden = false;
   } finally {
     resourceRefreshInFlight = false;
   }
@@ -487,6 +563,7 @@ function selectServerTab(tab) {
   });
 
   stopResourcePolling();
+  if (tab !== 'dashboard') resetResourceHistory();
   if (tab === 'dashboard') {
     refreshResources();
     refreshDashboardAddress();
@@ -699,6 +776,7 @@ async function loadCollection(resource, messageElement, listElement, renderEntry
 }
 
 function loadFiles(directory = currentDirectory) {
+  fileOpenRequest += 1;
   currentDirectory = normalizeDirectory(directory);
   document.querySelector('#file-directory').value = currentDirectory;
   const message = document.querySelector('#files-message');
@@ -759,21 +837,112 @@ function parentPath(path) {
 }
 
 async function openFile(path) {
+  const requestId = ++fileOpenRequest;
   const message = document.querySelector('#files-message');
   const editor = document.querySelector('#file-editor');
   showPanelMessage(message, `Loading ${path}…`);
   try {
     const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(selectedServer.identifier)}/data/files-contents?file=${encodeURIComponent(path)}`);
+    if (requestId !== fileOpenRequest) return;
     const content = typeof result === 'string' ? result : result.content;
     if (typeof content !== 'string') throw new Error('Pterodactyl returned invalid file contents.');
     openFilePath = path;
     document.querySelector('#file-editor-path').textContent = path;
     document.querySelector('#file-editor-content').value = content;
+    let syntaxWarning = '';
+    try {
+      await loadPrismLanguage(getFileLanguage(path));
+    } catch (error) {
+      syntaxWarning = error.message;
+    }
+    if (requestId !== fileOpenRequest) return;
+    updateFileHighlight();
     editor.hidden = false;
-    message.hidden = true;
+    if (syntaxWarning) showPanelMessage(message, `${syntaxWarning} The file is still editable as plain text.`);
+    else message.hidden = true;
     document.querySelector('#file-editor-content').focus();
   } catch (error) {
+    if (requestId !== fileOpenRequest) return;
     showPanelMessage(message, error.message, true);
+  }
+}
+
+function getFileLanguage(path) {
+  const extension = path.split('.').pop().toLowerCase();
+  const languages = {
+    bash: 'bash',
+    cjs: 'javascript',
+    cs: 'csharp',
+    css: 'css',
+    htm: 'markup',
+    html: 'markup',
+    java: 'java',
+    js: 'javascript',
+    json: 'json',
+    markdown: 'markdown',
+    md: 'markdown',
+    mjs: 'javascript',
+    properties: 'properties',
+    py: 'python',
+    scss: 'scss',
+    sh: 'bash',
+    sql: 'sql',
+    xml: 'markup',
+    yaml: 'yaml',
+    yml: 'yaml',
+  };
+  return languages[extension] || '';
+}
+
+function loadPrismScript(path, integrity) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `${PRISM_CDN_BASE}${path}`;
+    script.integrity = integrity;
+    script.crossOrigin = 'anonymous';
+    script.addEventListener('load', resolve, { once: true });
+    script.addEventListener('error', () => reject(new Error('Syntax highlighting could not be loaded.')), { once: true });
+    document.head.append(script);
+  });
+}
+
+async function loadPrismLanguage(language) {
+  if (!language) return;
+  if (!prismCorePromise) {
+    prismCorePromise = loadPrismScript('prism.min.js', PRISM_INTEGRITY.core)
+      .catch((error) => {
+        prismCorePromise = null;
+        throw error;
+      });
+  }
+  await prismCorePromise;
+  if (window.Prism?.languages?.[language] || !PRISM_INTEGRITY[language]) return;
+
+  if (!prismLanguagePromises.has(language)) {
+    const promise = loadPrismScript(`components/prism-${language}.min.js`, PRISM_INTEGRITY[language])
+      .catch((error) => {
+        prismLanguagePromises.delete(language);
+        throw error;
+      });
+    prismLanguagePromises.set(language, promise);
+  }
+  await prismLanguagePromises.get(language);
+}
+
+function updateFileHighlight() {
+  const editor = document.querySelector('#file-editor-content');
+  const code = document.querySelector('#file-editor-highlight');
+  const container = document.querySelector('#code-editor');
+  const language = getFileLanguage(openFilePath || '');
+  const grammar = window.Prism?.languages?.[language];
+  if (grammar && editor.value.length <= 1_000_000) {
+    container.classList.remove('is-plain');
+    code.className = `language-${language}`;
+    code.innerHTML = window.Prism.highlight(editor.value, grammar, language);
+  } else {
+    container.classList.add('is-plain');
+    code.removeAttribute('class');
+    code.textContent = '';
   }
 }
 
@@ -943,16 +1112,7 @@ function loadBackups() {
     detail.textContent = `${formatBytes(backup.bytes || 0)} · ${backup.is_successful ? 'Complete' : 'In progress'}${backup.is_locked ? ' · Locked' : ''}`;
     info.append(name, detail);
     const id = backup.uuid || backup.identifier;
-    row.append(info, makeButton('Download', async () => {
-      try {
-        const result = await apiGet(`/api/pterodactyl/servers/${encodeURIComponent(selectedServer.identifier)}/data/backup-download?backup=${encodeURIComponent(id)}`);
-        const url = result.data?.attributes?.url || result.attributes?.url;
-        if (typeof url !== 'string' || new URL(url).protocol !== 'https:') throw new Error('Pterodactyl did not return a secure download URL.');
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } catch (error) {
-        showPanelMessage(message, error.message, true);
-      }
-    }), makeButton('Restore', () => {
+    row.append(info, makeButton('Restore', () => {
       if (window.confirm('Restore this backup? Current server files may be overwritten.')) {
         runPanelAction('backup-restore', { backup: id }, loadBackups, message);
       }
@@ -1149,8 +1309,43 @@ document.querySelector('#file-new').addEventListener('click', createFile);
 document.querySelector('#folder-new').addEventListener('click', createFolder);
 document.querySelector('#file-save').addEventListener('click', saveFile);
 document.querySelector('#file-close').addEventListener('click', () => {
+  fileOpenRequest += 1;
   openFilePath = null;
   document.querySelector('#file-editor').hidden = true;
+});
+document.querySelector('#file-editor-content').addEventListener('input', updateFileHighlight);
+document.querySelector('#file-editor-content').addEventListener('scroll', (event) => {
+  const highlight = document.querySelector('.code-highlight');
+  highlight.scrollTop = event.currentTarget.scrollTop;
+  highlight.scrollLeft = event.currentTarget.scrollLeft;
+});
+document.querySelector('#file-editor-content').addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    saveFile();
+    return;
+  }
+  if (event.key === 'Tab' && !event.shiftKey) {
+    event.preventDefault();
+    const editor = event.currentTarget;
+    editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end');
+    updateFileHighlight();
+  }
+});
+
+document.querySelector('#copy-server-address').addEventListener('click', async () => {
+  const address = document.querySelector('#server-address').textContent.trim();
+  const status = document.querySelector('#address-copy-status');
+  if (!address || ['Loading…', 'Unavailable', 'Not assigned', 'Not available'].includes(address)) {
+    status.textContent = 'Server address is not available yet.';
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(address);
+    status.textContent = 'Address copied.';
+  } catch {
+    status.textContent = 'Copy failed. Select the address and copy it manually.';
+  }
 });
 
 document.querySelector('#database-create-form').addEventListener('submit', (event) => {

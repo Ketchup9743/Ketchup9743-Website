@@ -12,7 +12,6 @@ const resourcePaths = {
   backups: (identifier) => `servers/${identifier}/backups`,
   allocations: (identifier) => `servers/${identifier}/network/allocations`,
   'files-upload-url': (identifier) => `servers/${identifier}/files/upload`,
-  'backup-download': (identifier, backup) => `servers/${identifier}/backups/${backup}/download`,
 };
 
 function validServerPath(value) {
@@ -33,7 +32,6 @@ export async function onRequestGet({ request, env, params }) {
 
   const incomingUrl = new URL(request.url);
   const query = {};
-  const backup = incomingUrl.searchParams.get('backup');
   const directory = incomingUrl.searchParams.get('directory');
   const file = incomingUrl.searchParams.get('file');
   if (resource === 'schedules') query.include = 'tasks';
@@ -49,14 +47,10 @@ export async function onRequestGet({ request, env, params }) {
     if (directory === null || !validServerPath(directory)) return jsonResponse({ error: 'A valid directory is required.' }, 400);
     query.directory = directory;
   }
-  if (resource === 'backup-download' && (!backup || !/^[a-zA-Z0-9_-]{1,128}$/.test(backup))) {
-    return jsonResponse({ error: 'A valid backup identifier is required.' }, 400);
-  }
-
   const result = await fetchPterodactylJson(
     request,
     env,
-    resource === 'backup-download' ? getPath(identifier, backup) : getPath(identifier),
+    getPath(identifier),
     { query },
   );
   if (result.response) return result.response;
